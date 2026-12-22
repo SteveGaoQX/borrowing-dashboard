@@ -134,6 +134,11 @@ run_configuration <- function(envelope, dataset) {
       if (cfg$method_id %in% c("NO_BORROW", "FULL_POOL") && grepl("^1\\.", envelope$method_version %||% "") && is.null(params$engine))
         stop(sprintf("this %s %s analysis was made before %s 2.0, whose default engine became hdbayes (a regression on the patients with the priors of PP_FIXED's engine, covariates when the data have them; survival: proportional hazards; it was the closed form), so the numbers may differ. Rerun it as a new analysis, name engine analytic, or reproduce it at commit 64e257f9",
                      cfg$method_id, envelope$method_version, cfg$method_id), call. = FALSE)
+      # the methods fitted to patient rows: a configuration that names no engine runs the one the data allow (the
+      # records engine with usable participant-level records, otherwise the calculation from the summaries;
+      # route_engine() in 05_wrapper_helpers.R). A plan names it already (register.pin_configuration).
+      if (cfg$method_id %in% names(ROUTE_RECORDS_ENGINE) && is.null(params$engine))
+        params$engine <- route_engine(cfg$method_id, dataset, params)
       if (is_continuous(dataset)) check_continuous_engine(cfg$method_id, params)
       if (is_survival(dataset)) check_survival_engine(cfg$method_id, params)
       else if (cfg$method_id %in% SURVIVAL_ONLY_METHODS) stop(sprintf("method '%s' runs on a survival endpoint only", cfg$method_id), call. = FALSE)
@@ -148,7 +153,7 @@ run_configuration <- function(envelope, dataset) {
           hdbayes = engine_full_pool_hdbayes(dataset, params, est, exec, rules),
           analytic = engine_pp_fixed_analytic(dataset, list(a0 = 1), est, exec, rules),
           stop("unknown engine for FULL_POOL (hdbayes, or analytic: the closed form, kept as a reference)")),
-        PP_FIXED = switch(params$engine %||% pp_default_engine("PP_FIXED", dataset),   # 35_engine_power_prior_hdbayes.R
+        PP_FIXED = switch(params$engine,   # 35_engine_power_prior_hdbayes.R
           hdbayes = engine_pp_fixed_hdbayes(dataset, params, est, exec, rules),
           analytic = engine_pp_fixed_analytic(dataset, params, est, exec, rules),
           BayesPPD = engine_pp_fixed_bayesppd(dataset, params, est, exec, rules),
@@ -156,7 +161,7 @@ run_configuration <- function(envelope, dataset) {
         NPP = {
           # binary: a setting of another engine is refused (35_engine_power_prior_hdbayes.R)
           if (identical(endpoint_type(dataset), "binary")) npp_binary_settings_check(params)
-          switch(params$engine %||% pp_default_engine("NPP", dataset),
+          switch(params$engine,
           hdbayes = engine_npp_hdbayes(dataset, params, est, exec, rules),
           quadrature = engine_npp_quadrature(dataset, params, est, exec, rules),
           BayesPPD = engine_npp_bayesppd(dataset, params, est, exec, rules),
@@ -167,7 +172,10 @@ run_configuration <- function(envelope, dataset) {
         EB_RMAP = engine_eb_rmap(dataset, params, est, exec, rules),   # 39_engine_eb_rmap.R
         LEAP = engine_leap(dataset, params, est, exec, rules),   # 40_engine_leap.R
         SURV_EXNEX = engine_surv_exnex(dataset, params, est, exec, rules),
-        COMMENSURATE_SURV = engine_commensurate_survival(dataset, params, est, exec, rules),
+        COMMENSURATE_SURV = switch(params$engine %||% "psborrow2",   # 31_engine_commensurate_survival.R
+          psborrow2 = engine_commensurate_survival(dataset, params, est, exec, rules),
+          rstan = engine_commensurate_survival_summaries(dataset, params, est, exec, rules),
+          stop(sprintf("COMMENSURATE_SURV engine '%s' does not exist (psborrow2 on the records, rstan on the interval summaries)", params$engine), call. = FALSE)),
         EB_PP = if (is_continuous(dataset)) engine_eb_pp_normal(dataset, params, est, exec, rules) else engine_eb_pp_survival(dataset, params, est, exec, rules),
         SAM = if (is_survival(dataset)) engine_sam_survival(dataset, params, est, exec, rules) else engine_sam_samprior(dataset, params, est, exec, rules),   # survival: 39_engine_sam_survival.R
         PSCL = engine_pscl_psrwe(dataset, params, est, exec, rules),
@@ -191,6 +199,12 @@ run_configuration <- function(envelope, dataset) {
           stop("unknown engine for COMMENSURATE")),
         stop(sprintf("method '%s' has no executable engine", cfg$method_id)))
       out$status <- "ok"
+      if (cfg$method_id %in% names(ROUTE_RECORDS_ENGINE)) {
+        # which calculation ran: fitted to the records, or computed from the summaries (and why the records were not used)
+        out$calculation <- route_calculation(cfg$method_id, dataset, params, params$engine)
+        if (!is.null(out$calculation$records_not_used))
+          out$warnings <- c(sprintf("participant-level records not used: %s; computed directly from the summaries, without covariates", out$calculation$records_not_used), out$warnings)
+      }
       out
     }, error = function(e) list(status = "failed", error = conditionMessage(e))),
     warning = function(w) { warns <<- c(warns, conditionMessage(w)); invokeRestart("muffleWarning") })
@@ -221,6 +235,7 @@ run_configuration <- function(envelope, dataset) {
     frequentist_decisions = res$frequentist_decisions,
     borrowing = res$borrowing,
     survival = res$survival,
+    calculation = res$calculation,
     warnings = I(lead_warnings_first(unique(c(warns, res$warnings)))),
     provenance = list(
       data_hash = envelope$data_hash %||% "unknown",

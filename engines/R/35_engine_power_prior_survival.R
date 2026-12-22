@@ -15,15 +15,11 @@
 # "analytic" (engine_pp_fixed_survival, independent Gamma hazards per arm; also used by EB_PP) and NPP engine
 # "quadrature" (engine_npp_quadrature_survival).
 #
-# Data. hdbayes takes one row per patient (time, event, covariates) and no case weights. Two routes:
-#  * records: the participant-level records, when the configuration adjusts (adjust, default true), the records list
-#    covariates, every external study is given as records and the records agree with the interval summaries; time
-#    beyond b_K is censored at b_K;
-#  * summaries (otherwise): the PWE likelihood of a group of patients with one linear predictor depends on its data only
-#    through the events r_k and the exposure E_k of every interval, so each group (current control, current treatment,
-#    every external study) is replaced by whole pseudo-patients with exactly those totals (pwe_pseudo_records). Their
-#    likelihood equals that of any set of patients with the same summaries, so the fit is exact, not an approximation.
-#    Summaries no set of whole patients can have are refused.
+# Data. hdbayes takes one row per patient (time, event, covariates) and no case weights: it is fitted to the
+# participant-level records only (time beyond b_K censored at b_K), with the covariates when the configuration adjusts
+# (adjust, default true) and the records list some. That needs every external study as records (NO_BORROW: the current
+# trial's records). Otherwise the method is computed from the interval summaries by its other engine (analytic /
+# quadrature, route_engine() in 05_wrapper_helpers.R); rows are never rebuilt from the summaries.
 # Before every fit, the events and exposure per interval of the Stan data hdbayes builds are recomputed and checked
 # against the dataset (power_prior_surv_check_data).
 HDBAYES_SURVIVAL_VERSION <- "0.2.0"
@@ -69,96 +65,61 @@ pwe_interval_stats <- function(time, event, b) {
        E = vapply(seq_len(K), function(k) sum(pmax(0, pmin(time, b[k + 1]) - b[k])), numeric(1)))
 }
 
-# Whole pseudo-patients with exactly the events r_k and the exposure E_k of every interval. A patient whose follow-up ends
-# in interval k at b_{k-1} + x spends the full length len_j in every earlier interval j and x in interval k. Working back
-# from the last interval with S = the patients whose follow-up ends after interval k (they spend len_k S in it), interval
-# k needs n_k = max(r_k, ceiling(R_k / len_k)) patients ending in it, R_k = E_k - len_k S its remaining exposure; all of
-# them end at b_{k-1} + R_k / n_k, r_k with an event and the rest censored. Each n_k is the smallest that works and a
-# larger S only shrinks what the earlier intervals can hold, so this succeeds whenever any set of whole patients has these
-# summaries. It fails, and the summaries are refused, when an interval has less exposure than the patients needed for
-# the later intervals spend in it, or has events but no exposure of its own.
-pwe_pseudo_records <- function(r, E, b, label, max_rows = 1e6) {
-  K <- length(b) - 1L; len <- diff(b)
-  if (length(r) != K || length(E) != K || any(!is.finite(c(r, E))) || any(r < 0) || any(E < 0) || any(r != round(r)))
-    stop(sprintf("%s: events and exposure must be %d finite nonnegative numbers (events whole)", label, K), call. = FALSE)
-  n <- numeric(K); x <- numeric(K); S <- 0
-  for (k in K:1) {
-    R <- E[k] - len[k] * S
-    tol <- 1e-9 * max(E[k], len[k] * S, len[k])
-    if (R < -tol)
-      stop(sprintf("%s: interval %d (%g, %g] has exposure %g, less than the %g that the %d patients still followed after it must spend in it (%d x %g); no set of whole patients has these interval summaries",
-                   label, k, b[k], b[k + 1], E[k], len[k] * S, as.integer(S), as.integer(S), len[k]), call. = FALSE)
-    R <- max(R, 0)
-    if (r[k] > 0 && R <= tol)
-      stop(sprintf("%s: interval %d (%g, %g] has %g events but no exposure of its own beyond the follow-up passing through to later intervals; no set of whole patients has these interval summaries",
-                   label, k, b[k], b[k + 1], r[k]), call. = FALSE)
-    n[k] <- if (R > tol) max(r[k], ceiling(R / len[k] - 1e-9)) else r[k]
-    x[k] <- if (n[k] > 0) min(R / n[k], len[k]) else 0
-    S <- S + n[k]
-    if (S > max_rows) stop(sprintf("%s: the interval summaries need more than %g patients", label, max_rows), call. = FALSE)
-  }
-  ks <- which(n > 0)
-  data.frame(time = rep(pmin(b[ks] + x[ks], b[ks + 1]), n[ks]),
-             event = unlist(lapply(ks, function(k) rep(c(1L, 0L), c(r[k], n[k] - r[k])))))
-}
-
 # The data hdbayes is given: list(current = data.frame(time, event, trt, cov_1..), external = data.frame(...) or NULL,
 # covariates, labels, source, note, warnings, expected = events and exposure per interval of the groups current control,
 # current treatment and external (all studies) that the Stan data must carry, X = covariates of the current-trial
-# participants, the population the RMST and survival are averaged over).
+# participants, the population the RMST and survival are averaged over). Stops when the records cannot be used.
 power_prior_surv_data <- function(dataset, adjust = TRUE, who = "PP_FIXED", current_only = FALSE) {
   if (!is.logical(adjust) || length(adjust) != 1 || is.na(adjust)) stop("adjust must be true or false", call. = FALSE)
+  method <- if (current_only) "NO_BORROW" else sub(" .*", "", who)
+  why <- route_records_reason(if (method %in% names(ROUTE_RECORDS_ENGINE)) method else "PP_FIXED", dataset)
+  if (!is.null(why))
+    stop(sprintf("%s (engine hdbayes) is fitted to participant-level records, and %s; on these data the method is computed directly from the interval summaries: draft the configuration again (it then names that calculation)",
+                 who, why), call. = FALSE)
   b <- surv_breaks(dataset); bK <- tail(b, 1)
   hs <- hist_surv(dataset)
   cc <- arm_surv(dataset$current$control); tt <- arm_surv(dataset$current$treatment)
   agg <- list(control = cc[c("r", "E")], treatment = tt[c("r", "E")],
-              external = if (hs$H) list(r = colSums(hs$r), E = colSums(hs$E)))
-  # whether the external data carry any information: decided from their summed interval exposure on both routes (records
-  # of external patients all censored at time 0 are rows without information, as an all-zero summary is)
-  no_ext_info <- hs$H > 0 && sum(hs$E) <= 0
+              external = if (hs$H && !current_only) list(r = colSums(hs$r), E = colSums(hs$E)))
+  # whether the external data carry any information: decided from their summed interval exposure (records of external
+  # patients all censored at time 0 are rows without information)
+  no_ext_info <- !current_only && hs$H > 0 && sum(hs$E) <= 0
   no_ext_warning <- "the external studies have no follow-up in the time breaks (0 events and 0 exposure in every interval): nothing is borrowed"
-  pl <- dataset$participant_level
-  covs <- unlist(pl$columns$covariates)
-  why <- NULL
-  if (!is.null(pl) && adjust && length(covs) && hs$H) {
-    af <- tryCatch(survival_records_frame(dataset, who, "the outcome model", need_n = FALSE), error = function(e) e)
-    if (!inherits(af, "error")) {
-      fr <- af$frame
-      fr$event <- as.integer(fr$event == 1 & fr$time <= bK); fr$time <- pmin(fr$time, bK)
-      fr$trt <- as.integer(fr$arm == "treatment")
-      grp <- list(control = fr$grp == 1 & fr$trt == 0, treatment = fr$grp == 1 & fr$trt == 1, external = fr$grp == 0)
-      got <- lapply(grp, function(m) pwe_interval_stats(fr$time[m], fr$event[m], b))
-      bad <- names(grp)[vapply(names(grp), function(g)
-        any(got[[g]]$r != agg[[g]]$r) || any(abs(got[[g]]$E - agg[[g]]$E) > 1e-6 * pmax(abs(got[[g]]$E), abs(agg[[g]]$E))), logical(1))]
-      if (!length(bad)) {
-        keep <- c("time", "event", "trt", af$covariates)
-        cur <- fr[fr$grp == 1, keep]; ext <- fr[fr$grp == 0, keep]
-        if (no_ext_info) { ext <- NULL; got$external <- NULL }
-        return(list(current = cur, external = ext, covariates = af$covariates, labels = af$labels, source = "participant_level",
-                    expected = got, X = as.matrix(cur[, af$covariates, drop = FALSE]),
-                    warnings = if (no_ext_info) no_ext_warning else character(),
-                    note = sprintf("participant-level records: %d current-trial patients and %d external controls; covariates %s",
-                                   nrow(cur), if (is.null(ext)) 0L else nrow(ext), paste(af$labels, collapse = ", "))))
-      }
-      why <- sprintf("the records disagree with the interval summaries of %s", paste(bad, collapse = ", "))
-    } else why <- conditionMessage(af)
+  pl <- dataset$participant_level; cols <- pl$columns
+  labels <- if (adjust) as.character(unlist(cols$covariates)) else character()
+  df <- read_participant_level(dataset)
+  src <- as.character(df[[cols$source]]); arm <- as.character(df[[cols$arm]])
+  tm <- suppressWarnings(as.numeric(df[[cols$time]])); ev <- suppressWarnings(as.numeric(df[[cols$event]]))
+  keep <- if (current_only) src == "current" else src %in% c("current", "historical")
+  if (anyNA(tm[keep]) || any(tm[keep] < 0) || anyNA(ev[keep]) || !all(ev[keep] %in% c(0, 1)))
+    stop("participant_level: time must be numeric >= 0 and event 0 or 1, with no missing values", call. = FALSE)
+  covs <- sprintf("cov_%d", seq_along(labels))
+  fr <- data.frame(grp = as.integer(src == "current"), trt = as.integer(arm == "treatment"),
+                   time = pmin(tm, bK), event = as.integer(ev == 1 & tm <= bK))
+  for (i in seq_along(labels)) {
+    x <- suppressWarnings(as.numeric(df[[labels[i]]]))
+    if (anyNA(x[keep])) stop(sprintf("participant_level: covariate '%s' must be numeric with no missing values", labels[i]), call. = FALSE)
+    fr[[covs[i]]] <- x
   }
-  # a group with no follow-up at all (every interval 0 events and 0 exposure) gives no rows
-  rows <- function(v, trt, label) { pr <- pwe_pseudo_records(v$r, v$E, b, label); pr$trt <- rep(as.integer(trt), nrow(pr)); pr }
-  cur <- rbind(rows(agg$control, 0L, "current control"), rows(agg$treatment, 1L, "current treatment"))
-  # current_only (NO_BORROW): no external pseudo-patients, which an external summary might not allow
-  ext <- if (hs$H && !current_only) do.call(rbind, lapply(seq_len(hs$H), function(h)
-    rows(list(r = hs$r[h, ], E = hs$E[h, ]), 0L, sprintf("historical study %s", hs$id[h]))))
-  if (no_ext_info || (!is.null(ext) && !nrow(ext))) ext <- NULL
-  if (!nrow(cur)) stop("the current trial has no follow-up in the time breaks", call. = FALSE)
-  warns <- if (is.null(why)) character() else
-    sprintf("covariates not used: the participant-level records cannot be used (%s); fitted to the interval summaries without covariates", why)
-  note <- sprintf("interval summaries (events and exposure per interval of each arm and external study, as whole pseudo-patients with exactly those totals): %d current-trial and %d external rows, no covariates%s",
-                  nrow(cur), if (is.null(ext)) 0L else nrow(ext),
-                  if (!is.null(why)) " (the records could not be used)" else if (!is.null(pl) && !adjust && length(covs)) " (adjust = false)" else "")
-  if (hs$H && is.null(ext)) warns <- c(warns, no_ext_warning)
-  list(current = cur, external = ext, covariates = character(), labels = setNames(character(), character()), source = "summary",
-       expected = if (is.null(ext)) agg[c("control", "treatment")] else agg, X = NULL, warnings = warns, note = note)
+  fr <- fr[keep, , drop = FALSE]
+  grp <- list(control = fr$grp == 1 & fr$trt == 0, treatment = fr$grp == 1 & fr$trt == 1)
+  if (!current_only && hs$H) grp$external <- fr$grp == 0
+  got <- lapply(grp, function(m) pwe_interval_stats(fr$time[m], fr$event[m], b))
+  bad <- names(grp)[vapply(names(grp), function(g)
+    any(got[[g]]$r != agg[[g]]$r) || any(abs(got[[g]]$E - agg[[g]]$E) > 1e-6 * pmax(abs(got[[g]]$E), abs(agg[[g]]$E))), logical(1))]
+  if (length(bad)) stop(sprintf("participant_level: the records disagree with the interval summaries of %s", paste(bad, collapse = ", ")), call. = FALSE)
+  vars <- c("time", "event", "trt", covs)
+  cur <- fr[fr$grp == 1, vars]
+  ext <- if (!current_only && hs$H) fr[fr$grp == 0, vars]
+  if (no_ext_info || (!is.null(ext) && !nrow(ext))) { ext <- NULL; got$external <- NULL }
+  if (!nrow(cur)) stop("the current trial has no records", call. = FALSE)
+  list(current = cur, external = ext, covariates = covs, labels = setNames(labels, covs), source = "participant_level",
+       expected = got, X = if (length(covs)) as.matrix(cur[, covs, drop = FALSE]),
+       warnings = if (!current_only && hs$H && is.null(ext)) no_ext_warning else character(),
+       note = sprintf("participant-level records: %d current-trial patients and %d external controls; %s",
+                      nrow(cur), if (is.null(ext)) 0L else nrow(ext),
+                      if (length(covs)) paste("covariates", paste(labels, collapse = ", "))
+                      else if (length(unlist(cols$covariates))) "covariates not fitted (adjust = false)" else "no covariates in the records"))
 }
 
 # The events and exposure per interval that hdbayes' Stan data carry, by group (current control / treatment from the

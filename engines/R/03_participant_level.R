@@ -93,10 +93,10 @@ pl_issues <- function(dataset, df) {
 # covariates cov_1..cov_k (so any user column name is safe inside a model formula); `labels` maps them back.
 pl_analysis_frame <- function(dataset, df) {
   cols <- dataset$participant_level$columns
-  labels <- unlist(cols$covariates)
+  labels <- as.character(unlist(cols$covariates))   # character(0) for records without covariates
   y <- if (is_continuous(dataset)) as.numeric(df[[cols$outcome]]) else as.integer(df[[cols$outcome]])
   out <- data.frame(grp = as.integer(df[[cols$source]] == "current"), arm = df[[cols$arm]], y = y)
-  covs <- paste0("cov_", seq_along(labels))
+  covs <- sprintf("cov_%d", seq_along(labels))
   for (i in seq_along(labels)) out[[covs[i]]] <- as.numeric(df[[labels[i]]])
   list(frame = out, covariates = covs, labels = setNames(labels, covs))
 }

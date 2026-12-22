@@ -1,5 +1,6 @@
-# COMMENSURATE_SURV: the psborrow2 wrapper (records, direction watch, agreement with the prototype) and the A4 prototype
-# kept as its reference (commensurate_survival_reference: fixed-tau numerical reference and input/summary checks).
+# COMMENSURATE_SURV: the psborrow2 wrapper on participant-level records (direction watch, agreement with our Stan
+# program) and our Stan program (commensurate_survival_reference, engine rstan for interval summaries: fixed-tau
+# numerical reference, input/summary checks, run through a plan with psborrow2's default priors).
 
 test_that("survival commensurate input pools histories and rejects invalid data", {
   ds <- surv_dataset(); est <- surv_estimand(); ex <- list(seed = 12, n_draws = 4000)
@@ -117,32 +118,20 @@ test_that("treatment and control summaries agree with independent three-dimensio
 
 # ---- the psborrow2 wrapper ----------------------------------------------------------------------------------------------
 
-# Events and exposure per interval implied by weighted records (time, cens, w) on `breaks`, as psborrow2 splits them.
-records_totals <- function(rec, breaks) {
-  K <- length(breaks) - 1
-  list(r = vapply(seq_len(K), function(k) sum(rec[rec[, "cens"] == 0 & rec[, "time"] > breaks[k] & rec[, "time"] <= breaks[k + 1], "w"]), 0),
-       E = vapply(seq_len(K), function(k) sum(rec[, "w"] * pmax(0, pmin(rec[, "time"], breaks[k + 1]) - breaks[k])), 0))
-}
-
-test_that("weighted records carry exactly the interval events and exposure, and impossible summaries are refused", {
-  br <- c(0, 3, 6, 12)
-  set.seed(5); t <- rexp(70, .08); people <- data.frame(time = pmin(t, 12), ev = as.integer(t <= 12))
-  r <- vapply(1:3, function(k) sum(people$ev == 1 & people$time > br[k] & people$time <= br[k + 1]), 0)
-  E <- vapply(1:3, function(k) sum(pmax(0, pmin(people$time, br[k + 1]) - br[k])), 0)
-  for (case in list(list(r = r, E = E), list(r = c(20, 14, 12), E = c(400, 340, 520)), list(r = c(0, 0, 3), E = c(90, 60, 40)),
-                    list(r = c(5, 0, 0), E = c(100, 0, 0)))) {
-    rec <- commensurate_survival_records(case$r, case$E, br, "test")
-    got <- records_totals(rec, br)
-    expect_equal(got$r, case$r); expect_equal(got$E, case$E, tolerance = 1e-12)
-    expect_true(all(rec[, "w"] > 0) && all(rec[, "time"] > 0) && all(rec[, "time"] <= 12))
-  }
-  # the second interval cannot hold less exposure than the follow-up that passes through it to the third
-  expect_error(commensurate_survival_records(c(2, 0, 1), c(30, 6, 60), br, "H1"), "cannot come from one set of patients")
-  # events in an interval whose exposure is all follow-up passing through
-  expect_error(commensurate_survival_records(c(0, 2, 0), c(60, 30, 60), br, "H1"), "no exposure of its own")
-  # a group with no follow-up at all gives no records, in the same three columns
-  none <- commensurate_survival_records(c(0, 0, 0), c(0, 0, 0), br, "H1")
-  expect_identical(dim(none), c(0L, 3L)); expect_identical(colnames(none), c("time", "cens", "w"))
+test_that("psborrow2 gets the participant-level records (censored at the last break); summaries only go to rstan", {
+  ds <- surv_dataset(); b <- surv_breaks(ds)
+  expect_error(commensurate_survival_patient_rows(ds, b), "external studies H1, H2 have interval summaries only.*engine rstan")
+  rd <- as_records(ds); M <- commensurate_survival_patient_rows(rd, b)
+  expect_identical(colnames(M), c("time", "cens", "trt", "ext"))
+  hs <- hist_surv(ds)
+  h <- M[, "ext"] == 0
+  got <- pwe_interval_stats(M[h, "time"], 1 - M[h, "cens"], b)
+  expect_equal(got$r, colSums(hs$r)); expect_equal(got$E, colSums(hs$E), tolerance = 1e-10)
+  expect_true(all(M[h, "trt"] == 0)); expect_true(all(M[, "time"] <= tail(b, 1)))
+  expect_equal(route_engine("COMMENSURATE_SURV", ds), "rstan"); expect_equal(route_engine("COMMENSURATE_SURV", rd), "psborrow2")
+  # the calculation from the summaries has no tau_fixed, as psborrow2
+  expect_error(engine_commensurate_survival_summaries(ds, list(engine = "rstan", tau_fixed = 1), surv_estimand(), list(seed = 1, n_draws = 4000)),
+               "no tau_fixed")
 })
 
 test_that("the wrapper's parameters and the cases it refuses before fitting", {
@@ -151,7 +140,7 @@ test_that("the wrapper's parameters and the cases it refuses before fitting", {
   expect_equal(pr$tau_prior, list(shape = 0.001, rate = 0.001))
   expect_equal(pr$baseline_prior$mean, 0); expect_equal(pr$baseline_prior$sd, 10)
   expect_equal(pr$mcmc$iter, 2000L); expect_equal(pr$mcmc$adapt_delta, 0.99)
-  expect_error(commensurate_survival_params(list(engine = "rstan"), ex), "one engine, psborrow2")
+  expect_error(commensurate_survival_params(list(engine = "rstan"), ex), "asked for another engine")
   expect_error(commensurate_survival_params(list(tau_prior = list(dist = "gamma", shape = 0, rate = 1)), ex), "tau_prior")
   expect_error(commensurate_survival_params(list(mcmc = list(chains = 2, iter = 600, warmup = 500)), ex), "1000 retained")
   # tau cannot be fixed in psborrow2; a direct call must not silently estimate it instead
@@ -217,7 +206,7 @@ test_that("the psborrow2 wrapper agrees with the prototype on the same data, int
   ex <- list(n_draws = 12000, credible_level = .95)
   for (nm in names(cases)) {
     ds <- cases[[nm]]
-    ours <- engine_commensurate_survival(ds, priors, est, c(ex, seed = 917))
+    ours <- engine_commensurate_survival(as_records(ds), priors, est, c(ex, seed = 917))   # psborrow2 on records
     ref <- commensurate_survival_reference(ds, c(priors, list(mcmc = list(chains = 4, warmup = 1000, iter = 4000, adapt_delta = .99))), est, c(ex, seed = 918))
     a <- ours$borrowing$conflict_diagnostics; b <- ref$borrowing$conflict_diagnostics
     expect_lt(a$max_rhat, 1.05); expect_gt(a$min_ess_bulk, 400); expect_lt(b$max_rhat, 1.05)

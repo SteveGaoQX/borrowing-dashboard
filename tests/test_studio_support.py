@@ -1416,7 +1416,8 @@ def test_power_priors_take_the_covariate_answer_where_they_can_fit_covariates():
         assert not covariates_possible(mid, mixed) and not uses_covariates(R, mid, None, mixed)
         assert not S.keep_for_mode(mid, "adjust", R, mixed) and S.keep_for_mode(mid, "ignore", R, mixed)
         assert S.adjustment_label(mid, mode="adjust", dataset=mixed) == "unadjusted"
-    assert S.run_options(sel, sel, {}, 0.975, mode="ignore", register=R, dataset=mixed)["overrides"] == {}
+    # NO_BORROW fits the current trial's records, so it still takes the answer
+    assert S.run_options(sel, sel, {}, 0.975, mode="ignore", register=R, dataset=mixed)["overrides"] == {"NO_BORROW": {"adjust": False}}
     # binary / continuous with two historical studies and records without a study column: one common a0 still fits the
     # covariates; per-study discounts (NPP, PP_FIXED with different a0 values) cannot, so the engine uses the summary data
     for ds in (binary, cont):
@@ -1445,7 +1446,7 @@ def test_one_study_eb_rmap_is_not_read_as_mcmc(tmp_path):
         plan = example_plan(d, status="confirmed", include_sensitivity=False)
         base = next(c for c in plan["configurations"] if c["method_id"] == "NO_BORROW")
         plan["configurations"] = [dict(base, config_id="eb", method_id="EB_RMAP", params={}, role="primary")]
-        plan = reg.pin_plan(plan, "binary")
+        plan = reg.pin_plan(plan, "binary", d)
         rec = run_plan(plan, d, reg, out_root=tmp_path / name)
         r = rec.results[0]
         assert r["status"] == "ok", r.get("error")

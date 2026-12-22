@@ -31,11 +31,11 @@ def test_register_preserves_existing_a4_and_gates_survival():
     assert reg.get("COMMENSURATE_SURV").status == "ready"
     gate_plan(plan, ds, reg, dataset_dir=DATASETS)
     entry = reg.get("COMMENSURATE_SURV")
-    assert entry.version == "1.0" and [e["name"] for e in entry.engines] == ["psborrow2"]
+    assert entry.version == "1.1" and [e["name"] for e in entry.engines] == ["psborrow2", "rstan"]
     defaults = reg.validate_params("COMMENSURATE_SURV", {}, "survival")
     assert defaults["tau_prior"] == {"dist": "gamma", "shape": 0.001, "rate": 0.001}
     assert defaults["baseline_prior"] == {"dist": "normal", "mean": 0, "sd": 10}
-    for params in ({"engine": "rstan"}, {"engine": "quadrature"}, {"tau_fixed": 2}, {"tau_prior": {"dist": "gamma", "shape": 0, "rate": 1}},
+    for params in ({"engine": "quadrature"}, {"tau_fixed": 2}, {"tau_prior": {"dist": "gamma", "shape": 0, "rate": 1}},
                    {"mcmc": {"warmup": 0}}, {"mcmc": {"adapt_delta": 0.05}}):
         with pytest.raises(ParamError):
             reg.validate_params("COMMENSURATE_SURV", params, "survival")
@@ -52,12 +52,12 @@ def test_one_interval_and_an_empty_last_interval_are_refused_at_the_gate():
     for arm in [one["current"]["treatment"], one["current"]["control"], *one["historical"]]:
         arm["interval_events"] = [sum(arm["interval_events"])]
         arm["interval_exposure"] = [sum(arm["interval_exposure"])]
-    assert any("at least two intervals" in m for m in survival_param_issues("COMMENSURATE_SURV", {}, one))
+    assert any("at least two intervals" in m for m in survival_param_issues("COMMENSURATE_SURV", {"engine": "psborrow2"}, one))
     empty = json.loads(json.dumps(ds))
     for arm in [empty["current"]["treatment"], empty["current"]["control"], *empty["historical"]]:
         arm["interval_events"][-1] = 0
         arm["interval_exposure"][-1] = 0
-    assert any("last interval" in m for m in survival_param_issues("COMMENSURATE_SURV", {}, empty))
+    assert any("last interval" in m for m in survival_param_issues("COMMENSURATE_SURV", {"engine": "psborrow2"}, empty))
     assert survival_param_issues("COMMENSURATE_SURV", {}, ds) == []
     # list_methods / compatibility do not advertise it for the same data
     comp = {r["method_id"]: r for r in MethodRegister().compatibility(one)}["COMMENSURATE_SURV"]
@@ -75,6 +75,7 @@ def test_studio_describes_commensurate_surv():
 
 @pytest.mark.skipif(os.environ.get("DYNBORROW_LOCAL_STAN") != "1", reason="Stan compilation disabled")
 def test_survival_commensurate_round_trip(tmp_path):
+    """A plan without an engine (as before pinning): the engine the data choose runs."""
     ds, plan = _inputs()
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS, allow_pending=True)
     result = rec.results[0]
@@ -84,7 +85,9 @@ def test_survival_commensurate_round_trip(tmp_path):
     assert schema_errors(result, "result") == []
     assert result["borrowing"]["weight"]["definition"] == "commensurate_tau_posterior_median"
     assert result["survival"]["log_hr"]["computed"]
-    assert result["engine"]["name"] == "psborrow2"
+    assert result["engine"]["name"] == "rstan"                     # external studies as interval summaries
+    assert result["calculation"] == {"route": "summary", "engine": "rstan", "endpoint": "survival",
+                                     "records_not_used": "external studies H2, H3 have interval summaries only"}
     assert result["provenance"]["n_draws"] == result["survival"]["n_draws"] == 2000
     assert any("Gamma control and treatment priors are not used" in w for w in result["warnings"])
     assert 0 <= result["estimates"]["survival_control"]["mean"] <= 1

@@ -851,6 +851,37 @@
           }
         }
       }
+    },
+    "calculation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "route",
+        "engine",
+        "endpoint"
+      ],
+      "description": "Methods fitted to patient rows (NO_BORROW, FULL_POOL, PP_FIXED, NPP, COMMENSURATE, COMMENSURATE_SURV): records = fitted to the participant-level records; summary = computed directly from the summary data (data_route.py). records_not_used: why records in the dataset could not be used.",
+      "properties": {
+        "route": {
+          "enum": [
+            "records",
+            "summary"
+          ]
+        },
+        "engine": {
+          "type": "string"
+        },
+        "records_not_used": {
+          "type": "string"
+        },
+        "endpoint": {
+          "enum": [
+            "binary",
+            "continuous",
+            "survival"
+          ]
+        }
+      }
     }
   },
   "$defs": {

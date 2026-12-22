@@ -47,23 +47,12 @@ pl_binary <- function(covariates = NULL, edit_records = NULL) {
 }
 
 # ---- helpers (no Stan) ------------------------------------------------------------------------------------------------
-test_that("patient rows from the counts; pseudo-patients have the exact mean and sd", {
-  pf <- patient_frame(conc)
-  d <- pf$data
-  expect_equal(pf$source, "summary"); expect_length(pf$covariates, 0); expect_length(pf$warnings, 0)
-  expect_equal(nrow(d), 30 + 60 + 300)
-  expect_equal(c(sum(d$y[d$ext == 0 & d$trt == 0]), sum(d$ext == 0 & d$trt == 0)), c(9, 30))
-  expect_equal(c(sum(d$y[d$trt == 1]), sum(d$trt == 1)), c(30, 60))
-  expect_equal(c(sum(d$y[d$ext == 1]), sum(d$ext == 1)), c(45 + 46, 300))   # the historical studies pooled
-  expect_false(any(d$trt == 1 & d$ext == 1))
-  expect_equal(c(pf$n_current, pf$n_external), c(90, 300))
-  for (n in c(2, 7, 300)) {
-    v <- pseudo_patients(n, 3.5, 2.25)
-    expect_length(v, n); expect_equal(mean(v), 3.5, tolerance = 1e-12); expect_equal(sd(v), 2.25, tolerance = 1e-12)
-  }
-  expect_equal(sd(pseudo_patients(5, 1, 0)), 0)
-  expect_error(pseudo_patients(1, 0, 1, "historical study H1"), "historical study H1: rebuilding patients from a mean and an sd needs n >= 2")
+test_that("summary data: no patient rows are rebuilt; psborrow2 refuses them and the route names rstan", {
+  expect_error(patient_frame(conc, who = "COMMENSURATE (engine psborrow2)"),
+               "COMMENSURATE \\(engine psborrow2\\) is fitted to participant-level records, and the dataset has summary data only")
   expect_error(patient_frame(conc, adjust = NA), "adjust must be true or false")
+  expect_equal(route_engine("COMMENSURATE", conc), "rstan")
+  expect_equal(route_calculation("COMMENSURATE", conc, list(), "rstan"), list(route = "summary", engine = "rstan", endpoint = "binary"))
 })
 
 test_that("g-computation: plogis without covariates; with covariates the population mean draw by draw", {
@@ -153,7 +142,7 @@ test_that("a CmdStan fit with a chain that did not finish is refused", {
   expect_error(cmdstan_check_chains(list(return_codes = function() stop("no codes"))), "did not finish")
 })
 
-test_that("participant-level records give the covariates; records that cannot be used fall back with a warning", {
+test_that("participant-level records give the covariates; records that cannot be used are refused", {
   ds <- pl_binary()
   pf <- patient_frame(ds)
   d <- pf$data
@@ -161,12 +150,12 @@ test_that("participant-level records give the covariates; records that cannot be
   expect_equal(c(pf$n_current, pf$n_external), c(150, 300)); expect_length(pf$warnings, 0)
   expect_equal(c(sum(d$y[d$ext == 0 & d$trt == 0]), sum(d$y[d$trt == 1]), sum(d$y[d$ext == 1])), c(22, 55, 132))
   expect_match(pf$note, "covariates x1, x2, x3, x4")
-  p0 <- patient_frame(ds, adjust = FALSE)
-  expect_equal(p0$source, "summary"); expect_match(p0$note, "adjust = false", fixed = TRUE); expect_length(p0$warnings, 0)
+  p0 <- patient_frame(ds, adjust = FALSE)                     # the same records, without covariates
+  expect_equal(p0$source, "participant_level"); expect_length(p0$covariates, 0); expect_equal(nrow(p0$data), nrow(d))
+  expect_match(p0$note, "adjust = false", fixed = TRUE); expect_length(p0$warnings, 0)
+  expect_equal(route_calculation("COMMENSURATE", ds, list(), "psborrow2"), list(route = "records", engine = "psborrow2", endpoint = "binary"))
   bad <- ds; bad$current$control$x <- 23                     # the records no longer match the counts
-  pb <- patient_frame(bad)
-  expect_equal(pb$source, "summary"); expect_match(pb$warnings, "^covariates not used: the participant-level records cannot be used")
-  expect_equal(sum(pb$data$y[pb$data$ext == 0 & pb$data$trt == 0]), 23)
+  expect_error(patient_frame(bad), "is fitted to participant-level records, and .*summaries")
 })
 
 test_that("settings: tau_fixed and drop_external send the run to the reference engine; a constant covariate is refused", {
@@ -183,14 +172,17 @@ test_that("settings: tau_fixed and drop_external send the run to the reference e
 })
 
 # ---- psborrow2 (default engine) -------------------------------------------------------------------------------------
-test_that("psborrow2 (default) agrees with the rstan reference on the same model without covariates", {
+test_that("psborrow2 on the records agrees with rstan on the counts (the calculation for summary data), no covariates", {
   skip_cmdstan(); skip_rstan()
   p <- list(mcmc = list(chains = 4, iter = 6000, warmup = 1000), baseline_prior = list(dist = "normal", mean = 0, sd = 10),
-            trt_prior = list(dist = "normal", mean = 0, sd = 10), tau_prior = list(dist = "gamma", shape = 0.001, rate = 0.001))
-  for (d in list(conc, conf)) {
+            trt_prior = list(dist = "normal", mean = 0, sd = 10), tau_prior = list(dist = "gamma", shape = 0.001, rate = 0.001),
+            adjust = FALSE)
+  shifted <- pl_binary(edit_records = function(x) { e <- which(x$source == "historical" & x$outcome == 1)[1:40]; x$outcome[e] <- 0; x })
+  shifted$historical[[1]]$x <- shifted$historical[[1]]$x - 40      # a history in conflict, records and counts in step
+  for (d in list(pl_binary(), shifted)) {
     a <- engine_commensurate_rstan(d, c(p, list(engine = "rstan")), com_est, com_ex(21))
-    b <- engine_commensurate_rstan(d, p, com_est, com_ex(21))   # no engine: the default, psborrow2
-    expect_equal(b$engine$name, "psborrow2"); expect_equal(b$borrowing$conflict_diagnostics$patient_data, "summary")
+    b <- engine_commensurate_rstan(d, p, com_est, com_ex(21))   # no engine: psborrow2 on the records
+    expect_equal(b$engine$name, "psborrow2"); expect_equal(b$borrowing$conflict_diagnostics$patient_data, "participant_level")
     expect_lt(abs(a$estimates$p_control$mean - b$estimates$p_control$mean), 0.01)
     expect_lt(abs(a$estimates$risk_difference$mean - b$estimates$risk_difference$mean), 0.012)
     expect_lt(abs(a$estimates$p_control$sd - b$estimates$p_control$sd), 0.01)
@@ -198,7 +190,7 @@ test_that("psborrow2 (default) agrees with the rstan reference on the same model
     cd <- b$borrowing$conflict_diagnostics
     if (cd$divergent_transitions > 0) expect_match(paste(b$warnings, collapse = " "), "divergent transitions")
     message(sprintf("psborrow2, %s data, Gamma(0.001, 0.001): %d divergent transitions in %d draws (adapt_delta %.2f), max Rhat %.3f",
-                    if (identical(d, conc)) "agreeing" else "conflicting", cd$divergent_transitions, 4L * 5000L, cd$adapt_delta, cd$max_rhat))
+                    if (identical(d, shifted)) "conflicting" else "agreeing", cd$divergent_transitions, 4L * 5000L, cd$adapt_delta, cd$max_rhat))
   }
 })
 
@@ -278,7 +270,8 @@ test_that("dispatcher: participant-level records with covariates, default engine
   expect_null(r$borrowing$prior_ess); expect_null(r$borrowing$comparison)           # no prior ESS (COMMENSURATE 2.0)
   expect_false(any(grepl("covariates not used", r$warnings)))
   r0 <- run_configuration(com_env(list(adjust = FALSE, mcmc = list(chains = 2, iter = 2000, warmup = 1000))), ds)
-  expect_equal(r0$status, "ok"); expect_equal(r0$borrowing$conflict_diagnostics$patient_data, "summary")
+  expect_equal(r0$status, "ok"); expect_equal(r0$borrowing$conflict_diagnostics$patient_data, "participant_level")
+  expect_equal(r0$calculation, list(route = "records", engine = "psborrow2", endpoint = "binary"))
   expect_null(r0$borrowing$conflict_diagnostics$averaging_population)
   expect_match(r0$borrowing$prior_description, "no covariates")
 })
@@ -318,14 +311,16 @@ test_that("rstan reference, drop_external: the same model without the external l
   expect_lt(rz$borrowing$conflict_diagnostics$max_rhat, 1.05)
   expect_lt(rz$estimates$p_control$mean, 0.1)
   expect_null(engine_commensurate_rstan(conc, ref, com_est, com_ex())$borrowing$conflict_diagnostics$external_likelihood)
-  # the benchmark's no-borrowing reference without an engine (Track S commensurate_noext; the register fills in engine
-  # psborrow2): it runs the rstan reference, the same numbers, with a note
+  # the benchmark's no-borrowing reference (Track S commensurate_noext): without an engine the summary data get rstan;
+  # named psborrow2, the run goes to rstan with a note; the same numbers
   for (eng in list(NULL, "psborrow2")) {
     r <- run_configuration(com_env(c(fast, list(drop_external = TRUE, tau_fixed = 1, engine = eng))), conc)
     expect_equal(r$status, "ok"); expect_equal(r$engine$name, "rstan")
     expect_equal(r$estimates$p_control$mean, engine_commensurate_rstan(conc, p, com_est, com_ex())$estimates$p_control$mean, tolerance = 1e-12)
-    expect_true(any(grepl("^tau_fixed and drop_external given: ran the reference engine 'rstan'", unlist(r$warnings))))
-    expect_match(r$borrowing$conflict_diagnostics$engine_note, "not psborrow2, which has no fixed tau")
+    if (!is.null(eng)) {
+      expect_true(any(grepl("^tau_fixed and drop_external given: ran the reference engine 'rstan'", unlist(r$warnings))))
+      expect_match(r$borrowing$conflict_diagnostics$engine_note, "not psborrow2, which has no fixed tau")
+    }
   }
   # a dataset with covariates: the reference fits the summary data and says so
   w <- engine_commensurate_rstan(pl_binary(), ref, com_est, com_ex())$warnings

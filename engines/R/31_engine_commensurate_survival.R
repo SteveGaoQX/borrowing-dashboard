@@ -8,10 +8,11 @@
 # RMST, survival and the log HR all come from this one fit. The A4 prototype (commensurate_survival_reference, below)
 # fits the same model with our own Stan program and is kept as the reference the wrapper is checked against in tests.
 #
-# Data. The likelihood of a piecewise exponential model depends on each arm's events and exposure per interval only, so
-# every group (historical pooled, current control, current treatment) is handed to psborrow2 as a few weighted records
-# with exactly those totals (commensurate_survival_records); psborrow2's own likelihood weights (weight_var) carry them.
-# Participant-level records are therefore not needed, and covariates are not used.
+# Data. psborrow2 is fitted to the participant-level records (every external study as records; follow-up beyond b_K
+# censored at b_K), without covariates. With interval summaries only the method is computed from the summaries by
+# commensurate_survival_reference() (engine rstan, below): the same model with the Poisson likelihood of each group's
+# events and exposure per interval, which is all the piecewise exponential likelihood depends on. Rows are never
+# rebuilt from the summaries.
 #
 # psborrow2 0.0.5.1, the version this wrapper is pinned to, has three defects on this route, all avoided from the outside:
 #   1. the external flag is reversed: prepare_stan_data_inputs puts rows with ext = 1 on alpha0, which is centred on
@@ -27,7 +28,8 @@ COMMENSURATE_SURV_PSBORROW2 <- "0.0.5.1"
 # MCMC: 4 chains, 1000 warmup; iter (warmup included) defaults to warmup + ceiling(n_draws / chains), so the plan's
 # n_draws sets the draws kept, as in the prototype. adapt_delta 0.99, as for the binary and continuous psborrow2 wrapper.
 commensurate_survival_params <- function(params, execution = list()) {
-  if (!identical(params$engine %||% "psborrow2", "psborrow2")) stop("COMMENSURATE_SURV has one engine, psborrow2", call. = FALSE)
+  if (!identical(params$engine %||% "psborrow2", "psborrow2"))
+    stop("COMMENSURATE_SURV engine psborrow2 settings asked for another engine (engines: psborrow2 on the records, rstan on the interval summaries)", call. = FALSE)
   if (!is.null(params$tau_fixed))
     stop("COMMENSURATE_SURV 1.0 has no tau_fixed: psborrow2 estimates tau from its Gamma prior (tau_prior)", call. = FALSE)
   base <- need_normal_prior(params$baseline_prior %||% list(dist = "normal", mean = 0, sd = 10), "params.baseline_prior")
@@ -46,40 +48,6 @@ commensurate_survival_params <- function(params, execution = list()) {
     stop("mcmc adapt_delta must be in [0.1, 1) and max_treedepth at least 1", call. = FALSE)
   list(baseline_prior = base, tau_prior = list(shape = as.numeric(tau$shape), rate = as.numeric(tau$rate)),
        mcmc = list(chains = chains, iter = iter, warmup = warmup, adapt_delta = adapt, max_treedepth = depth))
-}
-
-# Weighted records with exactly the events r_k and exposure E_k per interval (b_{k-1}, b_k]. A record ending in interval
-# k at b_{k-1} + x passes every earlier interval in full, so with W_k the weight of the records that end in interval k
-# and S_k = W_k + ... + W_K, interval k gets exposure len_k S_{k+1} + (the parts in k of the records ending there).
-# Working back from the last interval, W_k = max(r_k, R_k / len_k) with R_k = E_k - len_k S_{k+1}: r_k of that weight
-# is an event at b_{k-1} + R_k / W_k and the rest is censored there. These are the smallest weights that work, so the
-# construction succeeds whenever any set of patients (even fractional) has these totals; it fails, and the summaries
-# are refused, when an interval has less exposure than the follow-up that must pass through it to reach the later
-# intervals, or has events but no exposure of its own.
-commensurate_survival_records <- function(r, E, breaks, label, tol = 1e-9) {
-  K <- length(r); len <- diff(breaks)
-  W <- numeric(K); x <- rep(NA_real_, K); S <- 0
-  for (k in K:1) {
-    R <- E[k] - len[k] * S
-    scale <- max(E[k], len[k] * S, 1)
-    if (R < -tol * scale)
-      stop(sprintf("%s: interval %d (%g, %g] has exposure %g, less than the %g that the follow-up reaching later intervals spends in it (at least %g at risk x length %g); these interval summaries cannot come from one set of patients",
-                   label, k, breaks[k], breaks[k + 1], E[k], len[k] * S, S, len[k]), call. = FALSE)
-    R <- max(R, 0)
-    if (r[k] > 0 && R <= tol * scale)
-      stop(sprintf("%s: interval %d (%g, %g] has %g events but no exposure of its own beyond the follow-up passing through to later intervals; these interval summaries cannot come from one set of patients",
-                   label, k, breaks[k], breaks[k + 1], r[k]), call. = FALSE)
-    if (R > tol * scale) { W[k] <- max(r[k], R / len[k]); x[k] <- R / W[k] }
-    S <- S + W[k]
-  }
-  # a group with no follow-up at all (every interval 0 events and 0 exposure) gives no records, in the same columns
-  if (!any(W > 0)) return(matrix(numeric(0), 0, 3, dimnames = list(NULL, c("time", "cens", "w"))))
-  rows <- lapply(which(W > 0), function(k) {
-    t <- min(breaks[k] + x[k], breaks[k + 1])
-    rbind(if (r[k] > 0) c(time = t, cens = 0, w = r[k]),
-          if (W[k] - r[k] > 1e-12 * W[k]) c(time = t, cens = 1, w = W[k] - r[k]))
-  })
-  do.call(rbind, rows)
 }
 
 engine_commensurate_survival <- function(dataset, params, estimand, execution, rules = list()) {
@@ -101,6 +69,7 @@ engine_commensurate_survival <- function(dataset, params, estimand, execution, r
   if (!any(vapply(grp, function(v) v$E[K] > 0, logical(1))))
     stop(sprintf("no arm has follow-up in the last interval (%g, %g]: psborrow2 drops a cut point at or beyond the longest follow-up; leave the empty interval out of time_breaks",
                  b[K], b[K + 1]), call. = FALSE)
+  M <- commensurate_survival_patient_rows(dataset, b)       # the records; summaries only are refused here
   beta <- log_hr_prior(estimand)
   cs <- cmdstan_setup("psborrow2")
   ver <- as.character(utils::packageVersion("psborrow2"))
@@ -108,12 +77,10 @@ engine_commensurate_survival <- function(dataset, params, estimand, execution, r
     stop(sprintf("COMMENSURATE_SURV is checked with psborrow2 %s only (the external flag is passed reversed to work around its defect); found %s",
                  COMMENSURATE_SURV_PSBORROW2, ver), call. = FALSE)
   # defect 1: historical rows ext = 0 (they get alpha1, the baseline prior), current rows ext = 1 (alpha0 ~ N(alpha1, 1/tau))
-  part <- function(g, trt, ext) cbind(commensurate_survival_records(grp[[g]]$r, grp[[g]]$E, b, g), trt = trt, ext = ext)
-  M <- rbind(part("historical", 0, 0), part("control", 0, 1), part("treatment", 1, 1))
-  dm <- psborrow2::create_data_matrix(as.data.frame(M), outcome = c("time", "cens"), trt_flag_col = "trt", ext_flag_col = "ext", weight_var = "w")
+  dm <- psborrow2::create_data_matrix(as.data.frame(M), outcome = c("time", "cens"), trt_flag_col = "trt", ext_flag_col = "ext")
   an <- cmdstan_cached(cs, psborrow2::create_analysis_obj(
     data_matrix = dm,
-    outcome = psborrow2::outcome_surv_pem("time", "cens", weight_var = "w", cut_points = b[2:K],
+    outcome = psborrow2::outcome_surv_pem("time", "cens", cut_points = b[2:K],
                                           baseline_prior = psborrow2::prior_normal(pr$baseline_prior$mean, pr$baseline_prior$sd)),
     borrowing = psborrow2::borrowing_hierarchical_commensurate("ext", tau_prior = psborrow2::prior_gamma(pr$tau_prior$shape, pr$tau_prior$rate)),
     treatment = psborrow2::treatment_details("trt", psborrow2::prior_normal(beta$mean, beta$sd)), quiet = TRUE))
@@ -160,11 +127,29 @@ engine_commensurate_survival <- function(dataset, params, estimand, execution, r
   out
 }
 
+# The participant-level records as psborrow2's rows: time (censored at the last time break), cens (1 = censored), trt,
+# ext (historical rows 0 and current rows 1: defect 1). Stops when the records cannot be used (route_records_reason).
+commensurate_survival_patient_rows <- function(dataset, b) {
+  why <- route_records_reason("COMMENSURATE_SURV", dataset)
+  if (!is.null(why))
+    stop(sprintf("COMMENSURATE_SURV (engine psborrow2) is fitted to participant-level records, and %s; on these data the method is computed directly from the interval summaries (engine rstan): draft the configuration again (it then names that calculation)", why), call. = FALSE)
+  cols <- dataset$participant_level$columns
+  df <- read_participant_level(dataset)
+  src <- as.character(df[[cols$source]]); arm <- as.character(df[[cols$arm]])
+  tm <- suppressWarnings(as.numeric(df[[cols$time]])); ev <- suppressWarnings(as.numeric(df[[cols$event]]))
+  keep <- src %in% c("current", "historical")
+  if (anyNA(tm[keep]) || any(tm[keep] < 0) || anyNA(ev[keep]) || !all(ev[keep] %in% c(0, 1)))
+    stop("participant_level: time must be numeric >= 0 and event 0 or 1, with no missing values", call. = FALSE)
+  bK <- tail(b, 1)
+  cbind(time = pmin(tm, bK), cens = as.numeric(!(ev == 1 & tm <= bK)), trt = as.numeric(arm == "treatment"),
+        ext = as.numeric(src == "current"))[keep, , drop = FALSE]
+}
+
 # Before sampling: the Stan data psborrow2 built carry the dataset's totals, the historical ones on alpha1 (Z1) and the
 # current ones on alpha0 (Z0). Guards the reversed flag (defect 1) and the "time" column (defect 3) on every fit.
 commensurate_survival_check_mapping <- function(an, grp, tol = 1e-6) {
   dat <- psborrow2:::prepare_stan_data_inputs(an@outcome, an@borrowing, an)
-  w <- dat$weight; ev <- (1 - dat$cens) * w; ex <- dat$time * w
+  w <- dat$weight %||% rep(1, length(dat$time)); ev <- (1 - dat$cens) * w; ex <- dat$time * w
   got <- list(historical = list(r = crossprod(dat$Z1, ev), E = crossprod(dat$Z1, ex)),
               control = list(r = crossprod(dat$Z0, ev * (1 - dat$trt)), E = crossprod(dat$Z0, ex * (1 - dat$trt))),
               treatment = list(r = crossprod(dat$Z0, ev * dat$trt), E = crossprod(dat$Z0, ex * dat$trt)))
@@ -288,5 +273,25 @@ commensurate_survival_reference <- function(dataset, params, estimand, execution
                     if (diag$divergent_transitions > 0) sprintf("%d divergent transitions", diag$divergent_transitions),
                     if (diag$max_treedepth_hits > 0) sprintf("%d iterations hit max treedepth", diag$max_treedepth_hits))
   out$engine <- engine_meta("rstan", "rstan", "sampling(commensurate_survival.stan)")
+  out
+}
+
+# ---- the calculation from the interval summaries (engine rstan) -------------------------------------------------------
+# COMMENSURATE_SURV on data without usable records (route_engine(), 05_wrapper_helpers.R): the reference program above
+# with the method's own defaults, so the model and priors are psborrow2's (historical log hazards N(0, 10^2), tau ~
+# Gamma(0.001, 0.001), sampler adapt_delta 0.99, max_treedepth 12), fitted to each group's events and exposure per
+# interval. tau is estimated (the register offers no tau_fixed for this method).
+engine_commensurate_survival_summaries <- function(dataset, params, estimand, execution, rules = list()) {
+  if (!identical(params$engine %||% "rstan", "rstan")) stop("engine_commensurate_survival_summaries runs engine rstan", call. = FALSE)
+  if (!is.null(params$tau_fixed)) stop("COMMENSURATE_SURV has no tau_fixed: tau is estimated from its Gamma prior (tau_prior)", call. = FALSE)
+  mc <- params$mcmc %||% list()
+  p <- list(engine = "rstan",
+            baseline_prior = params$baseline_prior %||% list(dist = "normal", mean = 0, sd = 10),
+            tau_prior = params$tau_prior %||% list(dist = "gamma", shape = 0.001, rate = 0.001),
+            mcmc = utils::modifyList(list(adapt_delta = 0.99, max_treedepth = 12L), mc))
+  out <- commensurate_survival_reference(dataset, p, estimand, execution, rules)
+  out$warnings <- c("The plan's Gamma control and treatment priors are not used by this model.",
+                    out$warnings[!startsWith(out$warnings, "A4 survival prototype")])
+  out$engine <- engine_meta("rstan", "rstan", "sampling(commensurate_survival.stan) on the interval summaries")
   out
 }

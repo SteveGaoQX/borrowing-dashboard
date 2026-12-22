@@ -146,6 +146,14 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
         schema = method.params_schema_for(endpoint) or {}
         props, required, guide = schema.get("properties") or {}, set(schema.get("required") or []), method.param_guide
         params = (config or {}).get("params") or {}
+        from .data_route import ROUTED_METHODS, offered_settings, routed_engine
+        routed = routed_engine(method_id, dataset, params) if method_id in ROUTED_METHODS and "engine" in props else None
+        if routed:
+            # only the settings the engine this plan runs reads (the calculation from the summaries reads fewer); a setting
+            # the plan sets anyway is still listed, so the gate's refusal can be read against it
+            offered = offered_settings(method_id, endpoint, params.get("engine") or routed)
+            if offered is not None:
+                props = {k: v for k, v in props.items() if k in offered or k in params}
         try:
             effective = register.validate_params(method_id, params, endpoint)
         except Exception:                  # e.g. a required value is still missing
@@ -169,7 +177,9 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
             only_when = re.search(r"used only when (\w+) = (\w+)", guide[key])
             if only_when and key not in params and key not in asked and str(effective.get(only_when.group(1))) != only_when.group(2):
                 continue                   # not in force here; a parameter the plan sets or asks for is always listed
-            if key in params:
+            if key == "engine" and routed and key not in params:
+                value, source = f"{routed} (chosen from the data)", "register default"
+            elif key in params:
                 value, source = (time_point_text(params[key]) if key in TIME_POINTS else show_value(params[key])) + set_notes.get(key, ""), "set in the plan"
             elif key in asked or (config is None and key in required):
                 value, source = "—", "needs your value"

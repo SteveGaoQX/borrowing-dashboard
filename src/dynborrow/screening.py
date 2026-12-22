@@ -252,36 +252,30 @@ def _thresholds() -> dict:
 
 # ------------------------------------------------------------------------------------------------ 2. methods
 # PP_FIXED, NPP and the anchors NO_BORROW and FULL_POOL (PP_FIXED's engine at a0 = 0 / 1) fit covariates only with their
-# hdbayes engine and only from participant-level records the engine can use (covariates_possible); their reference
-# engines fit the summary data without covariates.
+# hdbayes engine, which runs only on participant-level records it can use (data_route.records_reason); their calculation
+# from the summaries uses no covariates.
 POWER_PRIOR_METHODS = ("PP_FIXED", "NPP", "NO_BORROW", "FULL_POOL")
 POWER_PRIOR_COVARIATE_ENGINE = "hdbayes"
 
 
 def covariates_possible(method_id: str, dataset: dict | None, params: dict | None = None) -> bool:
     """Whether a method whose covariates are optional can fit them on this dataset with these params: the dataset has
-    covariate columns, and for PP_FIXED, NPP, NO_BORROW and FULL_POOL also engine hdbayes (the default; the reference engines use no
-    covariates) and records the engine can use (patient_frame in engines/R/05_wrapper_helpers.R): on survival every
-    external study as participant-level records; on binary and continuous (one record file for all groups) a study
-    column when there are several historical studies whose discounts can differ (NPP, or PP_FIXED with different a0
-    values; otherwise the engine falls back to the summary data); NO_BORROW also with no historical study (binary,
-    continuous). The screening, the Studio and the planning tools use this one rule."""
+    covariate columns, and for PP_FIXED, NPP, NO_BORROW and FULL_POOL also the engine is hdbayes (named, or the one the
+    data allow: data_route.routed_engine) and the records are ones it can use (data_route.records_reason: on survival
+    every external study as records, NO_BORROW the current trial's; on binary and continuous a study column when several
+    historical studies can get different discounts). The screening, the Studio and the planning tools use this one rule."""
     cols = ((dataset or {}).get("participant_level") or {}).get("columns") or {}
     if not cols.get("covariates"):
         return False
     if method_id not in POWER_PRIOR_METHODS:
         return True
-    endpoint = ((dataset or {}).get("endpoint") or {}).get("type")
+    from .data_route import records_reason, routed_engine
     p = params or {}
-    if p.get("engine", POWER_PRIOR_COVARIATE_ENGINE) != POWER_PRIOR_COVARIATE_ENGINE:
+    if p.get("engine", routed_engine(method_id, dataset, p)) != POWER_PRIOR_COVARIATE_ENGINE:
         return False
     hist = (dataset or {}).get("historical") or []
-    if endpoint == "survival":
-        return bool(hist) and all(h.get("format") == "participant_level" for h in hist)
-    a0 = p.get("a0")
-    differ = method_id == "NPP" or (isinstance(a0, list) and len(set(a0)) > 1)
-    # NO_BORROW (glm.post) fits the current trial's records also when there is no historical study
-    return (bool(hist) or method_id == "NO_BORROW") and (len(hist) <= 1 or not differ or bool(cols.get("study")))
+    # NO_BORROW fits the current trial's records also when there is no historical study
+    return (bool(hist) or method_id == "NO_BORROW") and records_reason(method_id, dataset, p) is None
 
 
 def uses_covariates(register: MethodRegister, method_id: str, params: dict | None = None, dataset: dict | None = None) -> bool:
@@ -497,7 +491,7 @@ def comparison_plan(dataset: dict, register: MethodRegister | None = None, datas
     if excluded:
         plan["review_questions"].append("Left out on request: " + ", ".join(excluded) + ".")
     plan["agent"] = {"backend": "none", "model": "deterministic screening (dynborrow.screening)", "prompt_version": "n/a"}
-    return register.pin_plan(plan, endpoint)   # the engine and method version each configuration will run
+    return register.pin_plan(plan, endpoint, dataset)   # the engine and method version each configuration will run
 
 
 def decision_rule_questions(plan: dict) -> list[str]:

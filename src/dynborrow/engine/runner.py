@@ -177,6 +177,8 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
         else:
             from ..register import endpoint_param_issues
             issues = endpoint_param_issues(m.method_id, full, endpoint)
+        from ..data_route import engine_data_issues   # the engine the data allow, and only its settings
+        issues = list(issues) + engine_data_issues(m.method_id, c.get("params"), dataset)
         if issues:
             raise ExecutionRefused(f"gate: {c['config_id']}: " + "; ".join(issues))
     return notes
@@ -195,8 +197,17 @@ def _srec_gate_issues(dataset: dict, plan: dict, params: dict, endpoint: str, da
     return srec_survival_issues(dataset, plan.get("estimand"), params, dataset_dir, earliest)
 
 
-def _envelope(cfg: dict, plan: dict, register: MethodRegister, data_hash: str, endpoint: str = "binary") -> dict:
-    params = register.validate_params(cfg["method_id"], cfg.get("params"), endpoint)
+def _envelope(cfg: dict, plan: dict, register: MethodRegister, data_hash: str, endpoint: str = "binary",
+              dataset: dict | None = None) -> dict:
+    raw = cfg.get("params") or {}
+    if dataset is not None and "engine" not in raw:
+        # a plan from before engines were pinned: a method whose engine follows the data runs the one the data choose,
+        # not the register default (data_route.routed_engine; None for the other methods)
+        from ..data_route import routed_engine
+        engine = routed_engine(cfg["method_id"], dataset, raw)
+        if engine:
+            raw = {**raw, "engine": engine}
+    params = register.validate_params(cfg["method_id"], raw, endpoint)
     cfg = dict(cfg, params=params)
     return {
         "config": cfg,
@@ -325,7 +336,7 @@ def run_plan(plan: dict, dataset: dict, register: MethodRegister | None = None, 
     dataset = _snapshot_participant_level(dataset, dataset_dir, run_dir)
     # Written once before any worker starts; run_one's own write (for single calls) would otherwise race between workers.
     (run_dir / "dataset.json").write_text(json.dumps(dataset, indent=1))
-    envelopes = [_envelope(c, plan, register, dh, dataset["endpoint"]["type"]) for c in expand_configurations(plan)]
+    envelopes = [_envelope(c, plan, register, dh, dataset["endpoint"]["type"], dataset) for c in expand_configurations(plan)]
     force = os.environ.get("DYNBORROW_FORCE_SITE")
     sites = [force or register.get(e["config"]["method_id"]).site_for(e["config"]["params"].get("engine")) for e in envelopes]
     _check_sites(sites, rec, run_dir)

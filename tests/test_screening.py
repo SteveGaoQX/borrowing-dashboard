@@ -119,13 +119,13 @@ def test_plan_has_every_available_ready_method_and_passes_the_gates(name):
 
 
 def test_a_method_the_plan_cannot_carry_is_left_out_with_its_reason():
-    """Survival NPP's previous engine (quadrature) has no log HR, while the survival estimand reports one: asked for, NPP
-    is listed, not run, and the gates' reason goes to the review questions. Its default engine (hdbayes) gives the log HR
-    and runs."""
-    ds, d = load("synthetic_survival_v1")
+    """Survival NPP from interval summaries (quadrature) has no log HR, while the survival estimand reports one: on such
+    data NPP is listed, not run, and the gates' reason goes to the review questions. On records (hdbayes) it runs."""
+    ds, d = load("synthetic_pskm_v1")
     plan = comparison_plan(ds, dataset_dir=d)
     assert "NPP" in [c["method_id"] for c in plan["configurations"]]
-    plan = comparison_plan(ds, dataset_dir=d, overrides={"NPP": {"engine": "quadrature"}})
+    ds, d = load("synthetic_survival_v1")
+    plan = comparison_plan(ds, dataset_dir=d)
     assert "NPP" not in [c["method_id"] for c in plan["configurations"]]
     assert any(q.startswith("NPP is available but not included") and "log_hr" in q for q in plan["review_questions"])
 
@@ -418,8 +418,8 @@ def test_the_explanation_describes_a_grid_result_with_the_value_it_ran_with(data
     plan = example_plan(dataset, include_sensitivity=True)
     facts = {c["config_id"]: c for c in results_facts(plan, all_saved_results(), dataset)["configurations"]}
     grid = facts["pp_a0_0.5__a0_0p25"]
-    assert grid["role"] == "sensitivity" and grid["params"] == {"a0": 0.25, "engine": "hdbayes"} and "a0 = 0.25" in grid["label"]
-    assert facts["pp_a0_0.5"]["role"] == "primary" and facts["pp_a0_0.5"]["params"] == {"a0": 0.5, "engine": "hdbayes"}
+    assert grid["role"] == "sensitivity" and grid["params"] == {"a0": 0.25, "engine": "analytic"} and "a0 = 0.25" in grid["label"]
+    assert facts["pp_a0_0.5"]["role"] == "primary" and facts["pp_a0_0.5"]["params"] == {"a0": 0.5, "engine": "analytic"}
 
 
 # ------------------------------------------------------------------------------------------- review questions (2026-11-18)

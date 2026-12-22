@@ -3,8 +3,10 @@
 //   logit p_ext = alpha_ext,  logit p_c = alpha_c,  logit p_t = alpha_c + beta_trt,
 //   alpha_c ~ normal(alpha_ext, 1/sqrt(tau)),  tau ~ gamma(a, b)  (precision = commensurability),
 //   alpha_ext ~ normal(mu0, sd0),  beta_trt ~ normal(0, sd_trt).
-// Non-centred parameterisation (alpha_c = alpha_ext + z / sqrt(tau)) removes the funnel between tau and alpha_c
-// that a vague gamma prior creates; the posterior is identical. Counts enter through binomial likelihoods
+// tau estimated: centred, alpha_c ~ normal(alpha_ext, 1/sqrt(tau)), as psborrow2 (with the counts informative about
+// both control log-odds, far fewer divergent transitions than non-centred under the vague gamma prior). tau fixed:
+// non-centred, alpha_c = alpha_ext + z / sqrt(tau), which stays well-behaved for very large or very small fixed
+// values. Both give the same posterior. Counts enter through binomial likelihoods
 // (sufficient statistics). tau_fixed > 0 holds the precision fixed (degenerate checks); n_h = 0 drops the
 // external likelihood (current-only reference fit).
 data {
@@ -18,19 +20,24 @@ data {
 }
 parameters {
   real alpha_ext;
-  real z_c;                                   // standardised deviation of the current control log-odds
+  array[tau_fixed > 0 ? 0 : 1] real alpha_c_free;   // tau estimated: the current control log-odds (centred)
+  array[tau_fixed > 0 ? 1 : 0] real z_c;            // tau fixed: its standardised deviation (non-centred)
   real beta_trt;
   array[tau_fixed > 0 ? 0 : 1] real<lower=0> tau_free;
 }
 transformed parameters {
   real<lower=0> tau = tau_fixed > 0 ? tau_fixed : tau_free[1];
-  real alpha_c = alpha_ext + z_c / sqrt(tau);
+  real alpha_c = tau_fixed > 0 ? alpha_ext + z_c[1] / sqrt(tau) : alpha_c_free[1];
 }
 model {
   alpha_ext ~ normal(mu0, sd0);
   beta_trt ~ normal(0, sd_trt);
-  z_c ~ std_normal();
-  if (tau_fixed <= 0) tau_free[1] ~ gamma(tau_a, tau_b);
+  if (tau_fixed > 0) {
+    z_c[1] ~ std_normal();
+  } else {
+    tau_free[1] ~ gamma(tau_a, tau_b);
+    alpha_c_free[1] ~ normal(alpha_ext, 1 / sqrt(tau));
+  }
   if (n_h > 0) x_h ~ binomial_logit(n_h, alpha_ext);
   x_c ~ binomial_logit(n_c, alpha_c);
   x_t ~ binomial_logit(n_t, alpha_c + beta_trt);

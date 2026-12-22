@@ -1,19 +1,21 @@
 # Commensurate prior (COMMENSURATE 2.0): psborrow2's hierarchical commensurate prior, fitted with CmdStan, on both
 # endpoints. Only the control intercept is borrowed: alpha_c ~ N(alpha_ext, 1 / tau) with one precision tau; covariate
 # slopes are shared by current and external patients; the treatment coefficient is never borrowed. The model is fitted to
-# one row per patient (patient_frame(), 05_wrapper_helpers.R): the participant-level records with their covariates when
-# the dataset has usable ones, otherwise rows rebuilt from the summary data without covariates. Binary: logistic model;
+# one row per patient (patient_frame(), 05_wrapper_helpers.R): the participant-level records, with their covariates
+# unless adjust is false. Data without usable records are computed from the summaries (binary 'rstan' on the counts,
+# continuous 'quadrature' with the arm sds known; route_engine()), never fitted to rebuilt rows. Binary: logistic model;
 # p_control, p_treatment and the risk difference are averaged over all current-trial participants (g-computation, which
 # without covariates is plogis(alpha_c) and plogis(alpha_c + beta)). Continuous: normal model with one estimated outcome sd
 # for all patients; the mean difference is the treatment coefficient. No prior ESS is reported.
 #
-# Engines: psborrow2 is the default (and the only engine with covariates). Our own programs stay as references for tests
-# and benchmarks only: binary 'rstan' (inst/stan/commensurate_logit.stan, below), continuous 'quadrature' and 'rstan'
-# (engine_commensurate_normal, 23_engines_continuous_stage3.R; arm sds known). tau_fixed and drop_external exist only there:
+# Engines: psborrow2 on the records (the only engine with covariates). Our own programs on the summaries: binary 'rstan'
+# (inst/stan/commensurate_logit.stan, below), continuous 'quadrature' and 'rstan' (engine_commensurate_normal,
+# 23_engines_continuous_stage3.R; arm sds known); binary rstan and continuous quadrature are the calculation for summary
+# data. tau_fixed and drop_external exist only there:
 # given without a reference engine, the configuration runs the reference (binary rstan, continuous quadrature) and the
 # result says so, since psborrow2 has no fixed tau (the benchmarks' own no-borrowing reference uses them).
-# 90_run.R sends a binary configuration without an engine to engine_commensurate_rstan (its default before 2.0); that
-# function hands it to the default engine, so a configuration without an engine runs psborrow2 on either endpoint.
+# 90_run.R gives a configuration without an engine the one the data allow (route_engine()); engine_commensurate_rstan
+# called directly without an engine hands it to psborrow2.
 
 # ---- settings -------------------------------------------------------------------------------------------------------
 # Binary settings, register defaults filled in. The continuous ones are commensurate_params_normal() (23_...).
@@ -109,7 +111,7 @@ commensurate_psborrow2_fit <- function(dataset, pr, execution, standardize = TRU
   cont <- is_continuous(dataset)
   n_hist <- length(dataset$historical %||% list())
   if (n_hist == 0) stop("COMMENSURATE requires at least one historical study")
-  pf <- pf %||% patient_frame(dataset, pr$adjust)
+  pf <- pf %||% patient_frame(dataset, pr$adjust, who = "COMMENSURATE (engine psborrow2)")
   d <- pf$data
   if (!any(d$ext == 1L)) stop("COMMENSURATE needs at least one external control")
   K <- length(pf$covariates)
@@ -153,7 +155,7 @@ commensurate_psborrow2_fit <- function(dataset, pr, execution, standardize = TRU
   on.exit(unlink(out_dir, recursive = TRUE), add = TRUE)
   sampler_log <- utils::capture.output(fit <- tryCatch(
     psborrow2::mcmc_sample(an, iter_warmup = warmup, iter_sampling = iter - warmup, chains = chains, verbose = FALSE, output_dir = out_dir,
-                           seed = execution$seed, adapt_delta = as.numeric(mc$adapt_delta %||% 0.99),   # 0.99 for psborrow2 (rstan references: 0.95)
+                           seed = execution$seed, adapt_delta = as.numeric(mc$adapt_delta %||% 0.99),   # 0.99, as the rstan engine on the counts
                            max_treedepth = as.integer(mc$max_treedepth %||% 12)),
     error = function(e) e))
   if (inherits(fit, "error"))
@@ -297,7 +299,7 @@ commensurate_fit_counts <- function(n_c, x_c, n_t, x_t, n_h, x_h, pr, seed) {
                     tau_a = pr$tau_prior$shape, tau_b = pr$tau_prior$rate, tau_fixed = pr$tau_fixed)
   mod <- commensurate_stan_model()
   fit <- suppressWarnings(rstan::sampling(mod, data = stan_data, chains = chains, iter = iter, warmup = warmup, seed = seed,
-                                          refresh = 0, control = list(adapt_delta = mc$adapt_delta %||% 0.95, max_treedepth = mc$max_treedepth %||% 12)))
+                                          refresh = 0, control = list(adapt_delta = mc$adapt_delta %||% 0.99, max_treedepth = mc$max_treedepth %||% 12)))
   pars <- c("p_control", "p_treatment", "p_external", "risk_difference", "tau", "alpha_c", "alpha_ext", "beta_trt")
   draws <- as.data.frame(rstan::extract(fit, pars = pars, permuted = TRUE))
   chain_draws <- stan_draws_by_chain(fit, c("p_control", "p_treatment", "risk_difference"))

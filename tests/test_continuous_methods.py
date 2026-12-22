@@ -191,7 +191,7 @@ def test_power_priors_default_engine_hdbayes_end_to_end(tmp_path):
         plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False)
         plan["configurations"] = ([c for c in plan["configurations"] if c["method_id"] == "NO_BORROW"]
                                   + [_cfg("pp", "PP_FIXED", {"a0": [0.3] * len(ds["historical"])}), _cfg("npp", "NPP", {})])
-        plan = MethodRegister().pin_plan(plan, "continuous")          # as a drafted plan: engine and method version recorded
+        plan = MethodRegister().pin_plan(plan, "continuous", ds)          # as a drafted plan: engine and method version recorded
         rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path / name, dataset_dir=DATASETS)
         assert [r["status"] for r in rec.results] == ["ok"] * 3, [r.get("error") for r in rec.results]
         for r in rec.results:

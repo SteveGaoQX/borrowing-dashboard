@@ -346,23 +346,30 @@ class MethodRegister:
         return full
 
     # ---- what an approved plan runs ------------------------------------------------------------------------------------
-    def pin_configuration(self, cfg: dict, endpoint: str | None) -> dict:
+    def pin_configuration(self, cfg: dict, endpoint: str | None, dataset: dict | None = None) -> dict:
         """The configuration as the analyst approves it: the method's current version (method_version) and, when the
-        method's parameter schema for this endpoint has an engine, the engine it will run (the default unless one is
-        named). Both are inside the plan hash, so a later change of default engine or a new major version cannot change
-        what an approved plan runs: the gate (engine.runner.approval_issues) refuses such a plan instead."""
+        method's parameter schema for this endpoint has an engine, the engine it will run (unless one is named: the
+        default, or for the methods fitted to patient rows the engine the data allow, data_route.routed_engine: the
+        records engine with usable participant-level records, otherwise the calculation from the summaries). Both are
+        inside the plan hash, so a later change of default engine or a new major version cannot change what an
+        approved plan runs: the gate (engine.runner.approval_issues) refuses such a plan instead."""
+        from ..data_route import ROUTED_METHODS, routed_engine
         m = self.get(cfg["method_id"])
         params = dict(cfg.get("params") or {})
         eng = (((m.params_schema_for(endpoint) or {}).get("properties") or {}).get("engine") or {})
-        if "default" in eng and "engine" not in params:
-            params["engine"] = eng["default"]
+        if "engine" not in params and eng:
+            if m.method_id in ROUTED_METHODS and dataset is not None:
+                params["engine"] = routed_engine(m.method_id, dataset, params)
+            elif "default" in eng:
+                params["engine"] = eng["default"]
         return {**cfg, "params": params, "method_version": m.version}
 
-    def pin_plan(self, plan: dict, endpoint: str | None) -> dict:
+    def pin_plan(self, plan: dict, endpoint: str | None, dataset: dict | None = None) -> dict:
         """pin_configuration for every configuration of a plan being drafted (a copy; unknown methods left as they
-        are, for validation to report). Call it where a plan is drafted for review, never on an approved plan."""
+        are, for validation to report). Call it where a plan is drafted for review, never on an approved plan. Pass
+        the dataset: the engine of a method fitted to patient rows depends on it."""
         out = dict(plan)
-        out["configurations"] = [self.pin_configuration(c, endpoint) if c.get("method_id") in self.methods else dict(c)
+        out["configurations"] = [self.pin_configuration(c, endpoint, dataset) if c.get("method_id") in self.methods else dict(c)
                                  for c in plan.get("configurations", [])]
         return out
 
