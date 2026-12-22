@@ -219,7 +219,10 @@ def typical_runtime(method_id: str, register: MethodRegister, endpoint: str | No
         label = f"≈{seconds} s"
         if method_id in ("COMMENSURATE", "COMMENSURATE_SURV") and engine == "rstan":
             label += f" (+{COMMENSURATE_FIRST_COMPILE} s first run)"
-        return {"seconds": seconds, "label": label, "remote": False}
+        remote = site == "rockfish"
+        if remote:
+            label += " · cluster"
+        return {"seconds": seconds, "label": label, "remote": remote}
     if method_id == "COMMENSURATE":
         seconds = COMMENSURATE_SECONDS.get(endpoint or "binary", TYPICAL_SECONDS["COMMENSURATE"])
     if method_id == "SREC":

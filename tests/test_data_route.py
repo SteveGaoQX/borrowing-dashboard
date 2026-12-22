@@ -169,3 +169,25 @@ def test_results_sentence():
     assert calculation_words(r).endswith("The participant-level records were not used: external studies H2, H3 have "
                                          "interval summaries only.")
     assert calculation_words({"method_id": "RMAP"}) is None
+
+
+def test_drafting_checks_the_settings_of_the_engine_the_data_choose():
+    """validate_plan resolves the engine as pin_plan will (data_route.with_engine), so a draft is refused or accepted
+    exactly as the gate will treat it; a grid value is checked with the engine pinned on its base configuration."""
+    from dynborrow.agent.tools import PlanningToolbox
+    from dynborrow.data_route import with_engine
+    ds = _load("rbest_as_placebo")
+    assert with_engine("NPP", {}, ds) == {"engine": "quadrature"} and with_engine("RMAP", {"a": 1}, ds) == {"a": 1}
+    assert with_engine("NPP", {"engine": "hdbayes"}, ds) == {"engine": "hdbayes"}          # a named engine is kept
+    tb = PlanningToolbox(ds, dataset_dir=DATASETS)
+
+    def draft(params, sensitivity=()):
+        plan = example_plan(ds, dataset_dir=DATASETS, include_sensitivity=False)
+        npp = next(c for c in plan["configurations"] if c["method_id"] == "NPP")
+        npp["params"] = params
+        plan["sensitivity"] = [{"base_config_id": npp["config_id"], "param": p, "values": v} for p, v in sensitivity]
+        return [x for x in tb.validate_plan(plan)["problems"] if "NPP" in x or "npp" in x]
+    assert draft({"grid_size": 2001}) == []                                  # quadrature reads grid_size
+    assert any("mcmc applies only for engine hdbayes" in x for x in draft({"mcmc": {"chains": 4}}))
+    assert any("adjust applies only for engine hdbayes" in x for x in draft({"adjust": True}))
+    assert any("a0_grid applies only for engine hdbayes" in x for x in draft({}, [("a0_grid", [[0, 0.5, 1]])]))

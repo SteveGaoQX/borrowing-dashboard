@@ -201,7 +201,7 @@ run_configuration <- function(envelope, dataset) {
       out$status <- "ok"
       if (cfg$method_id %in% names(ROUTE_RECORDS_ENGINE)) {
         # which calculation ran: fitted to the records, or computed from the summaries (and why the records were not used)
-        out$calculation <- route_calculation(cfg$method_id, dataset, params, params$engine)
+        out$calculation <- route_calculation(cfg$method_id, dataset, params, out$engine$name %||% params$engine)   # the engine that ran
         if (!is.null(out$calculation$records_not_used))
           out$warnings <- c(sprintf("participant-level records not used: %s; computed directly from the summaries, without covariates", out$calculation$records_not_used), out$warnings)
       }

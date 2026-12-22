@@ -222,3 +222,10 @@ test_that("the psborrow2 wrapper agrees with the prototype on the same data, int
     }
   }
 })
+
+test_that("the calculation from the interval summaries refuses a history without follow-up", {
+  ds <- surv_dataset()
+  for (h in seq_along(ds$historical)) { k <- length(ds$historical[[h]]$interval_events); ds$historical[[h]]$interval_events <- rep(0, k); ds$historical[[h]]$interval_exposure <- rep(0, k) }
+  expect_error(engine_commensurate_survival_summaries(ds, list(engine = "rstan"), surv_estimand(), list(seed = 1, n_draws = 1000, credible_level = 0.95)),
+               "historical has no follow-up in any interval")
+})

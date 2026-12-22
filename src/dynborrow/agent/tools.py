@@ -172,7 +172,9 @@ class PlanningToolbox:
                 if m.status != "ready":
                     problems.append(f"{c['config_id']}: {m.method_id} has status {m.status} and is not executable; list it under unsupported_requests instead")
                 try:
-                    full = self.register.validate_params(m.method_id, c.get("params"), self.dataset["endpoint"]["type"])
+                    from ..data_route import with_engine     # the engine pin_plan will record (it follows the data)
+                    full = self.register.validate_params(m.method_id, with_engine(m.method_id, c.get("params"), self.dataset),
+                                                         self.dataset["endpoint"]["type"])
                     from ..register import endpoint_param_issues
                     problems += [f"{c['config_id']}: {x}" for x in endpoint_param_issues(m.method_id, full, self.dataset["endpoint"]["type"])]
                     from ..data_route import engine_data_issues
@@ -203,14 +205,16 @@ class PlanningToolbox:
                 if base:
                     for v in s["values"]:
                         try:
-                            full = self.register.validate_params(base["method_id"], dict(base.get("params", {}), **{s["param"]: v}),
-                                                                 self.dataset["endpoint"]["type"])
+                            # a grid value runs with the engine pinned on its base configuration (expand_configurations)
+                            from ..data_route import with_engine
+                            pv = dict(with_engine(base["method_id"], base.get("params"), self.dataset), **{s["param"]: v})
+                            full = self.register.validate_params(base["method_id"], pv, self.dataset["endpoint"]["type"])
                             from ..register import endpoint_param_issues
                             problems += [f"sensitivity on {s['base_config_id']}: {x}"
                                          for x in endpoint_param_issues(base["method_id"], full, self.dataset["endpoint"]["type"])]
                             from ..data_route import engine_data_issues
                             problems += [f"sensitivity on {s['base_config_id']}: {x}" for x in engine_data_issues(
-                                base["method_id"], dict(base.get("params", {}), **{s["param"]: v}), self.dataset)]
+                                base["method_id"], pv, self.dataset)]
                             if self.dataset["endpoint"]["type"] == "survival":
                                 from ..survival import survival_param_issues
                                 problems += [f"sensitivity on {s['base_config_id']}: {x}"

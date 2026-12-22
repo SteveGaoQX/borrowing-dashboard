@@ -65,6 +65,10 @@ route_engine <- function(method_id, dataset, params = list()) {
 route_calculation <- function(method_id, dataset, params, engine_name) {
   rec <- identical(engine_name, ROUTE_RECORDS_ENGINE[[method_id]])
   why <- if (!rec && !is.null(dataset$participant_level)) route_records_reason(method_id, dataset, params)
+  # usable records, but a setting only the calculation from the summaries reads sent the run there (COMMENSURATE
+  # tau_fixed / drop_external)
+  if (!rec && is.null(why) && !is.null(dataset$participant_level))
+    why <- "the settings given (tau_fixed, drop_external) are read only by the calculation from the summaries"
   c(list(route = if (rec) "records" else "summary", engine = engine_name, endpoint = dataset$endpoint$type),
     if (!is.null(why)) list(records_not_used = why))
 }

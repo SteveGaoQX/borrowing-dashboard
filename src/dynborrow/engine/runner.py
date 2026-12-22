@@ -147,7 +147,8 @@ def gate_plan(plan: dict, dataset: dict, register: MethodRegister, allow_pending
             raise ExecutionRefused("gate: EB_PP requires at least one historical study")
         if m.method_id == "ELASTIC_PRIOR" and len(dataset.get("historical", [])) != 1:
             raise ExecutionRefused("gate: ELASTIC_PRIOR requires exactly one historical study (the paper's single-study elastic prior)")
-        full = register.validate_params(m.method_id, c.get("params"), endpoint)
+        from ..data_route import with_engine            # an unpinned configuration: the engine the data choose
+        full = register.validate_params(m.method_id, with_engine(m.method_id, c.get("params"), dataset), endpoint)
         if m.method_id == "LEAP":
             from ..register import leap_data_issues
             issues = leap_data_issues(dataset, dataset_dir)
@@ -200,13 +201,11 @@ def _srec_gate_issues(dataset: dict, plan: dict, params: dict, endpoint: str, da
 def _envelope(cfg: dict, plan: dict, register: MethodRegister, data_hash: str, endpoint: str = "binary",
               dataset: dict | None = None) -> dict:
     raw = cfg.get("params") or {}
-    if dataset is not None and "engine" not in raw:
+    if dataset is not None:
         # a plan from before engines were pinned: a method whose engine follows the data runs the one the data choose,
-        # not the register default (data_route.routed_engine; None for the other methods)
-        from ..data_route import routed_engine
-        engine = routed_engine(cfg["method_id"], dataset, raw)
-        if engine:
-            raw = {**raw, "engine": engine}
+        # not the register default (data_route.with_engine; other methods unchanged)
+        from ..data_route import with_engine
+        raw = with_engine(cfg["method_id"], raw, dataset)
     params = register.validate_params(cfg["method_id"], raw, endpoint)
     cfg = dict(cfg, params=params)
     return {

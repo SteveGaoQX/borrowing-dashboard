@@ -145,48 +145,41 @@ def test_crohn_runs_end_to_end(tmp_path):
 
 
 
-@pytest.mark.skipif(os.environ.get("DYNBORROW_LOCAL_STAN") != "1", reason="Stan compilation disabled")
-def test_crohn_commensurate_default_engine_psborrow2(tmp_path):
-    """COMMENSURATE 2.0's default engine, psborrow2 (CmdStan), through the plan, the runner and the R engines on the Crohn
-    summary data: pseudo-patients with each arm's and each study's exact mean and sd, one outcome sd for all patients,
-    estimated; a result that passes the schema."""
+def test_crohn_commensurate_on_summary_data_is_computed_from_the_summaries(tmp_path):
+    """The Crohn summary data have no participant-level records: COMMENSURATE (no engine named, as before pinning) runs
+    the calculation from the summaries (quadrature over tau, arm sds known), records it in the result, and never reaches
+    psborrow2; naming psborrow2 is refused at the gate."""
+    from dynborrow.engine.runner import ExecutionRefused
     ds = _crohn()
     plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False)
     plan["configurations"] = [c for c in plan["configurations"] if c["method_id"] == "NO_BORROW"] + [_cfg("com", "COMMENSURATE", {})]
     rec = run_plan(plan, ds, MethodRegister(), out_root=tmp_path, dataset_dir=DATASETS)
-    by = {r["config_id"]: r for r in rec.results}
-    com = by["com"]
-    if com["status"] != "ok" and any(s in (com.get("error") or "") for s in ("is not installed", "CmdStan was not found")):
-        pytest.skip(f"psborrow2 or CmdStan missing on this machine: {com['error']}")
     assert [r["status"] for r in rec.results] == ["ok"] * len(rec.results), [r.get("error") for r in rec.results]
     for r in rec.results:
         assert schema_errors(r, "result") == [], r["config_id"]
-    cd = com["borrowing"]["conflict_diagnostics"]
-    assert com["engine"]["name"] == "psborrow2" and cd["patient_data"] == "summary" and cd["n_historical_studies"] == len(ds["historical"])
+    com = next(r for r in rec.results if r["config_id"] == "com")
+    assert com["engine"]["name"] == "quadrature"
+    assert com["calculation"] == {"route": "summary", "engine": "quadrature", "endpoint": "continuous"}
     assert "prior_ess" not in com["borrowing"] and comparison_summary(com)["borrowed_fraction"] is None
-    # the outcome sd: the residual sd of all patients around the model's three means (current control, current treatment,
-    # all external controls together), about 88 here, not the current control's own sd of 62
-    groups, ext = [ds["current"]["control"], ds["current"]["treatment"]], ds["historical"]
-    n_e = sum(h["n"] for h in ext)
-    m_e = sum(h["n"] * h["mean"] for h in ext) / n_e
-    ss = sum((g["n"] - 1) * g["sd"] ** 2 for g in groups + ext) + sum(h["n"] * (h["mean"] - m_e) ** 2 for h in ext)
-    n = n_e + sum(g["n"] for g in groups)
-    assert cd["outcome_sd_posterior_median"] == pytest.approx(math.sqrt(ss / (n - 3)), rel=0.03)
-    # borrowing pulls the control mean from the current trial's -63.1 toward the external controls' -44.8, never past it
-    mc = com["estimates"]["mean_control"]["mean"]
-    assert ds["current"]["control"]["mean"] < mc < m_e
+    # borrowing pulls the control mean from the current trial's -63.1 toward the external controls' mean, never past it
+    ext = ds["historical"]
+    m_e = sum(h["n"] * h["mean"] for h in ext) / sum(h["n"] for h in ext)
+    assert ds["current"]["control"]["mean"] < com["estimates"]["mean_control"]["mean"] < m_e
+    named = example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False)
+    named["configurations"] = [_cfg("com", "COMMENSURATE", {"engine": "psborrow2"})]
+    with pytest.raises(ExecutionRefused, match="engine psborrow2 is fitted to participant-level records, and the dataset has summary data only"):
+        run_plan(named, ds, MethodRegister(), out_root=tmp_path / "named", dataset_dir=DATASETS)
 
 
 @pytest.mark.skipif(os.environ.get("DYNBORROW_LOCAL_STAN") != "1", reason="Stan compilation disabled")
 def test_power_priors_default_engine_hdbayes_end_to_end(tmp_path):
     """PP_FIXED, NPP and NO_BORROW's default engine on a continuous endpoint, hdbayes (CmdStan), through the plan, the runner
-    and the R engines: the participant-level example with its covariates and the Crohn summary data (pseudo-patients);
-    results pass the schema, the covariates are fitted where the records have them, the prior ESS is the a0-weighted
+    and the R engines on the participant-level example with its covariates; results pass the schema, the covariates are fitted where the records have them, the prior ESS is the a0-weighted
     external n, and the comparison block has no ELIR ESS (the Studio shows a dash)."""
     from conftest import cmdstan_available
     if not cmdstan_available():
         pytest.skip("CmdStan missing on this machine")
-    for name, covariates in (("synthetic_pscl_continuous_imbalanced_v1", True), ("rbest_crohn", False)):
+    for name, covariates in (("synthetic_pscl_continuous_imbalanced_v1", True),):
         ds = json.loads((DATASETS / f"{name}.json").read_text())
         plan = example_plan(ds, status="confirmed", dataset_dir=DATASETS, include_sensitivity=False)
         plan["configurations"] = ([c for c in plan["configurations"] if c["method_id"] == "NO_BORROW"]
@@ -200,7 +193,7 @@ def test_power_priors_default_engine_hdbayes_end_to_end(tmp_path):
             r = next(x for x in rec.results if x["config_id"] == cid)
             cd = r["borrowing"]["conflict_diagnostics"]
             assert r["engine"]["name"] == "hdbayes" and bool(cd.get("covariates")) is covariates
-            assert cd["patient_data"] == ("participant_level" if covariates else "summary")
+            assert cd["patient_data"] == "participant_level"
             ess = r["borrowing"]["prior_ess"][0]
             assert ess["definition"] == "a0_weighted_external_n" and ess["value"] > 0
             assert comparison_summary(r)["borrowed_fraction"] is None

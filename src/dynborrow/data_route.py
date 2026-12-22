@@ -120,10 +120,21 @@ def _checked_elsewhere(method_id: str, endpoint: str | None, engine: str) -> set
     """Settings whose use by another engine is already refused with its own message: binary NPP
     (register.endpoint_param_issues) and the survival power priors (survival.survival_param_issues)."""
     if method_id == "NPP" and endpoint == "binary":
-        return set().union(*ENGINE_SETTINGS[("NPP", "binary")].values())
+        return {"a0_grid", "grid_size", "mcmc"}             # the settings register.endpoint_param_issues checks
     if endpoint == "survival" and method_id in POWER_PRIORS:
         return {"grid_size"} if engine == "hdbayes" else {"baseline_prior", "mcmc", "a0_grid"}
     return set()
+
+
+def with_engine(method_id: str, params: dict | None, dataset: dict) -> dict:
+    """`params` with the engine a configuration that names none runs on this dataset (routed_engine): what pin_plan
+    records, so drafting, the gate and the run check the same engine's settings. Other methods: `params` unchanged."""
+    p = dict(params or {})
+    if "engine" not in p:
+        engine = routed_engine(method_id, dataset, p)
+        if engine:
+            p["engine"] = engine
+    return p
 
 
 def engine_data_issues(method_id: str, params: dict | None, dataset: dict) -> list[str]:

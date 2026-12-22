@@ -284,6 +284,12 @@ commensurate_survival_reference <- function(dataset, params, estimand, execution
 engine_commensurate_survival_summaries <- function(dataset, params, estimand, execution, rules = list()) {
   if (!identical(params$engine %||% "rstan", "rstan")) stop("engine_commensurate_survival_summaries runs engine rstan", call. = FALSE)
   if (!is.null(params$tau_fixed)) stop("COMMENSURATE_SURV has no tau_fixed: tau is estimated from its Gamma prior (tau_prior)", call. = FALSE)
+  # every group needs follow-up, as on the psborrow2 route: an empty history would borrow nothing but its prior
+  hs <- hist_surv(dataset)
+  if (!hs$H) stop("COMMENSURATE_SURV requires at least one historical study", call. = FALSE)
+  grp <- list(historical = colSums(hs$E), control = arm_surv(dataset$current$control)$E, treatment = arm_surv(dataset$current$treatment)$E)
+  for (g in names(grp)) if (sum(grp[[g]]) <= 0)
+    stop(sprintf("%s has no follow-up in any interval (0 events and 0 exposure throughout); COMMENSURATE_SURV needs follow-up in the historical, current control and treatment groups", g), call. = FALSE)
   mc <- params$mcmc %||% list()
   p <- list(engine = "rstan",
             baseline_prior = params$baseline_prior %||% list(dist = "normal", mean = 0, sd = 10),
