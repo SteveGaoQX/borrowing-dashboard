@@ -90,7 +90,7 @@ Table 1 是论文里 covariates 的 summary，比如年龄的平均值和 SD、�
 
 甲的 10 个：binary 的 9 个，再加 EB power prior。每一格都是这 10 个。
 
-**为什么 binary、continuous 的 current 只有 summary statistics 也能用甲**：甲只比两边 control 总体的 outcome，不看单个病人。Binary 比的是 rate，知道 n 和 events 就够；continuous 比的是 mean，知道 n、mean、SD 就够。乙、丙要逐个病人看 covariates，所以 current 必须有 IPD。
+为什么 current 只有 summary statistics 也能用甲，见 2.1。
 
 **Survival**
 
@@ -125,15 +125,49 @@ Table 1 是论文里 covariates 的 summary，比如年龄的平均值和 SD、�
   - 两边都只有 summary statistics（情况 ⑨）也能算。比如 continuous：current control 40 人，mean 5.0，SD 2；historical 100 人，mean 5.4，SD 2。Mean 的 standard error 是 $`\text{SD}/\sqrt n`$ ，分别是 0.32 和 0.20，有 n、mean、SD 就够算。
 - **Survival 的 current 这一版只收 IPD**，所以只用到情况 ①–⑥ 和 ⑩。Historical 只有 summary statistics 时（情况 ③、⑥），能不能用看方法：不带 covariates 的 EXNEX、NPP、Commensurate、SAM、Discount prior 和 reference methods 可以，直接用每段的 events 和 exposure 算，但 Studio 的上传页还不能收这种数据（第 6 节）；Tan two-step 和 Elastic prior 不行，因为要每个人的随访时间。
 - **情况 ⑦–⑨ 不常见**：current 是用户自己的 trial，一般有 IPD。
-- **为什么 No borrowing、Full pooling、Fixed power prior、NPP、Commensurate 不看 covariates 时不用 IPD**：把每个病人的 likelihood 乘起来，剩下的只有 summary statistics。以取 $`a_0`$ 次方的 historical 为例：
-  - Binary（ $`n`$ 个人， $`y`$ 个 events）： $`\prod_i\big[p^{y_i}(1-p)^{1-y_i}\big]^{a_0}=p^{a_0y}(1-p)^{a_0(n-y)}`$ ，只用到 $`n`$ 和 $`y`$ 。
-  - Continuous（normal model）： $`\prod_i\big[N(y_i\mid\mu,\sigma^2)\big]^{a_0}\propto\Big[\sigma^{-n}\exp\Big(-\dfrac{(n-1)s^2+n(\bar y-\mu)^2}{2\sigma^2}\Big)\Big]^{a_0}`$ ，只用到 $`n`$ 、mean $`\bar y`$ 和 SD $`s`$ 。
-  - Survival（每段时间内 hazard 不变）： $`\prod_k\lambda_k^{a_0r_k}e^{-a_0\lambda_kE_k}`$ ，只用到每段的 events $`r_k`$ 和 exposure $`E_k`$ 。
-  - NPP 的归一化常数 $`C(a_0)`$ 是上面这些式子乘 prior 再积分，所以也只用到这些数。Commensurate 的 likelihood 是上面 $`a_0=1`$ 的样子。
-  - 看 covariates 时不行：每个病人的 $`p_i`$ 、mean 或 hazard 都不一样，乘起来合不成总数，所以一定要 IPD。
-- **不把 summary statistics 当成 IPD 用。** 每个病人真实的数据是还原不出来的。必须要 IPD 的方法，只有 summary statistics 时就不能用。程序现在怎么处理 summary statistics，见第 6 节。
+- **不把 summary statistics 当成 IPD 用。** 每个病人真实的数据是还原不出来的。必须要 IPD 的方法，只有 summary statistics 时就不能用。
 - **不考虑"outcome 只有 summary statistics、covariates 却是每个病人一行"**：outcome 和 covariates 没法逐个病人对上，用不了要 IPD 的方法。
 - **情况 ⑩**：能用上 Table 1 的方法有 BASIS（survival）、Entropy balancing 和 CARB（binary、continuous），见 4.23–4.25。不用 Table 1 的方法，按情况 ③ 选。
+
+### 2.1 为什么甲的方法只要 summary statistics，不要 IPD
+
+**一句话**：甲只比两边 control 总体的 outcome，不看 covariates。这时每个病人的数据对结果的影响，全部包含在几个总数里。
+
+**例子**：current control 40 人，12 个 events；historical control 100 人，45 个 events。把 40 个病人里谁有 event 换一换，只要还是 12 个，下面每个方法的结果都不变。所以知道 12/40 和 45/100 就够了。
+
+**公式**：把每个病人的 likelihood 乘起来，只剩总数。下面写的是取 $`a_0`$ 次方的 historical；current 就是 $`a_0=1`$ 。
+
+| | 每个病人的 likelihood 乘起来 | 只用到 |
+|---|---|---|
+| Binary | $`\prod_i\big[p^{y_i}(1-p)^{1-y_i}\big]^{a_0}=p^{a_0y}(1-p)^{a_0(n-y)}`$ | 人数 $`n`$ 、events $`y`$ |
+| Continuous（normal model） | $`\prod_i\big[N(y_i\mid\mu,\sigma^2)\big]^{a_0}\propto\Big[\sigma^{-n}\exp\Big(-\dfrac{(n-1)s^2+n(\bar y-\mu)^2}{2\sigma^2}\Big)\Big]^{a_0}`$ | 人数 $`n`$ 、mean $`\bar y`$ 、SD $`s`$ |
+| Survival（每段时间内 hazard 不变） | $`\prod_k\lambda_k^{a_0r_k}e^{-a_0\lambda_kE_k}`$ | 每段的 events $`r_k`$ 、exposure $`E_k`$ |
+
+**Binary 和 continuous 的 10 个方法，逐个看**：估 control 的 outcome 用的都是上面的 likelihood。决定借多少的那一步，也只用到同样的数：
+
+| 方法 | 决定借多少时算什么 | Binary 用到 | Continuous 用到 |
+|---|---|---|---|
+| NPP | $`a_0`$ 的 posterior。归一化常数 $`C(a_0)`$ 是上面的式子乘 prior 再积分，也只用到这些数 | 两边的 n、events | 两边的 n、mean、SD |
+| Commensurate | $`\tau`$ 的 posterior：两边 control 的 log odds 或 mean 差多少 | 两边的 n、events | 两边的 n、mean、SD |
+| Robust MAP | 在 historical 部分和 vague 部分下，看到 current control 数据的概率各是多少 | 两边的 n、events | 两边的 n、mean、SD |
+| SAM | 比较两个 likelihood：current control 和 historical 一样，还是差了 $`\delta`$ | 两边的 n、events | 两边的 n、mean、SD |
+| Discount prior | 两边 control 各自的 posterior，再算一边比另一边低的概率 | 两边的 n、events | 两边的 n、mean、SD |
+| Test-then-pool | 检验两边 control 有没有差异 | 2×2 表（Fisher exact test） | 两边的 n、mean、SD（z-test） |
+| Elastic prior | 两边差异的统计量 $`T`$ | 2×2 表（chi-square） | 两边的 n、mean、SD（t 统计量） |
+| EB power prior | 两边 mean 的差和各自的 standard error | 不做 binary | 两边的 n、mean、SD |
+| EB-rMAP | 按 prior 预测，current control 的数据反不反常（p 值） | 两边的 n、events | 两边的 n、mean、SD |
+| PIP | 按 prior 预测，current control 的数据反不反常（p 值） | 两边的 n、events | 两边的 n、mean、SD |
+
+有几个 historical study 时，每个 study 各要一组这样的数。Reference methods（No borrowing、Full pooling、Fixed power prior）也一样：likelihood 是上面的式子， $`a_0`$ 是 0、1 或用户填的数。
+
+**Survival**：EXNEX、NPP、Commensurate、SAM、Discount prior 都假设每段时间内 hazard 不变（SAM 是整段 follow-up 一个 hazard），所以 historical 有每段的 events 和 exposure 就够。Tan two-step 用 Cox，Elastic prior 用 log-rank，要比较每个 event 发生时还有谁在随访，所以要 IPD。
+
+**什么时候不行**：看 covariates 时，每个病人的概率、mean 或 hazard 都不一样，乘起来合不成总数。所以 NPP、Commensurate、Robust MAP 带 covariates 时，以及乙、丙里用 [PS]、[regression]、[doubly robust] 的方法，都要 IPD。
+
+**程序怎么算**：
+
+- Robust MAP、SAM、Discount prior、Test-then-pool、Elastic prior、EB power prior、EB-rMAP、PIP：直接用 n 和 events，或 n、mean、SD。
+- NPP、Commensurate 和三个 reference methods：用的 package（hdbayes、psborrow2）只收每个病人一行的数据。所以程序现在先按 summary statistics 排出这些行，比如 45/100 排成 45 行 1、55 行 0，再交给 package。这些行不是真实的病人，也不当成 IPD 用。按上面的公式，它们的 likelihood 和直接用 45、100 完全一样，所以结果不受影响。正在改成直接用 summary statistics 算，不再排这些行（第 6 节）。
 
 ## 3. 主表
 
@@ -834,7 +868,7 @@ Morikawa, Komukai & Hattori (2026) 的方法。论文里两个版本的缩写是
 | PIP（binary、continuous） | 在 PR 3，合并前要改：continuous 的 weak 部分、几个 study 用 MAP、 $`\psi`$ 网格 0.01 |
 | Binary、continuous 一边是 IPD、一边是 summary statistics（情况 ③、⑥、⑦、⑧） | 上传的一张表只能全是每个病人一行，或者全是每组一行，不能混。现在要用户先把有 IPD 的那边算成 n、events 或 n、mean、SD，两边都按 summary statistics 上传 |
 | Survival 的情况 ③、⑥（historical 只有每段的 events 和 exposure） | 方法能跑；Studio 的上传页现在 survival 只收每个病人一行，还要加上传入口 |
-| 只有 summary statistics 时，No borrowing、Full pooling、Fixed power prior、NPP、Commensurate 直接算 | 程序现在的做法：hdbayes 和 psborrow2 只收每个病人一行的数据，所以程序先按 summary statistics 排出这些行再跑，比如 45/100 排成 45 行 1、55 行 0。这些行不是真实的病人，只是为了让 package 能读。不看 covariates 时，第 2 节的公式说明这样得到的 likelihood 和直接用 summary statistics 完全一样，所以这一步不会改变结果。要改成：不排这些行，直接用 summary statistics 算。Survival 的 NPP 直接算时还要补上 log HR，现在只有 RMST 和 survival |
+| 只有 summary statistics 时，No borrowing、Full pooling、Fixed power prior、NPP、Commensurate 直接算 | 程序现在先按 summary statistics 排出每个病人一行，再交给 hdbayes 或 psborrow2（为什么不影响结果，见 2.1）。要改成：不排这些行，直接用 summary statistics 算。Survival 的 NPP 直接算时还要补上 log HR，现在只有 RMST 和 survival |
 | No borrowing 在情况 ②、③ 调整 covariates | 只用 current 的 covariates 就够，但现在的程序要求 external 也有；要改代码 |
 | 情况 ⑩ 用 Table 1 的方法（BASIS、Entropy balancing、CARB） | 做不做还没定；要做的话，要加代码和填 Table 1 的上传入口 |
 
