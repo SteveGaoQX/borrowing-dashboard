@@ -32,7 +32,7 @@ External control 和 current control 的 outcome 不一样，可能有两个来�
 | | 看哪种 shift | 怎么用 covariates | 借多少由什么定 |
 |---|---|---|---|
 | **甲** | 只看 marginal outcome shift | 不看 | 两边 control 的 outcome 直接比，一般差得越多借得越少（有的方法是差到一定程度就完全不借） |
-| **乙** | 只看 covariate shift | 用来调整 covariate shift | 用户事先定最多借多少或者打几折，不看 outcome。PS 的方法填最多借几个人（ $`A`$ ），再按每层 PS 的重叠程度分到各层；带 covariates 的 fixed power prior（regression 里放 covariates，用来调整 covariate shift）填折扣 $`a_0`$ 。不带 covariates 的 fixed power prior 不属于乙，是 reference method |
+| **乙** | 只看 covariate shift | 用来调整 covariate shift | 用户事先定最多借几个人（ $`A`$ ），再按每层 PS 的重叠程度分到各层，不看 outcome |
 | **丙** | 先看 covariate shift，再看 residual outcome shift | 用来调整 covariate shift | 调整以后 outcome 还差多少，一般差得越多借得越少。两步可以分开做，也可以在同一个 model 里一起做 |
 | **丁** | 先看 covariate shift，再看 marginal outcome shift | 只用来定一开始愿意借多少，不调整 outcome | 两边 covariates 差得越多，一开始越不愿意借；再直接比两边 control 的 outcome，一般差得越多借得越少 |
 
@@ -50,7 +50,9 @@ External control 和 current control 的 outcome 不一样，可能有两个来�
 - 选完以后，程序按第 3 节的两张表，用固定的规则列出能跑的方法，选不到的写明原因（缺 IPD、缺 covariates、study 数不够、随访太短等）。
 - **例子**：用户上传 binary 数据，current 和 historical 都有 IPD（individual patient data，每个病人一行）和 covariates（情况 ①），选丙。程序列出 Commensurate、NPP、Robust MAP、LEAP、PS-SAM、PS commensurate，逐个检查数据够不够，再让用户选。列哪些方法、怎么 fit、结果是多少，都由程序按固定规则算，不经过 AI。
 
-**Reference methods**：No borrowing（完全不借）、Full pooling（全部借进来）、不带 covariates 的 fixed power prior（按用户填的 $`a_0`$ 打折借）。它们借多少是事先定死的，不看两边差多少，所以不属于甲、乙、丙、丁。它们用来和别的方法比：用户选了 SAM，可以用同一份数据再跑 No borrowing 和 Full pooling，看 SAM 的结果更靠近哪一个。Binary、continuous、survival 都有（4.1、4.2）。
+**Reference methods**：No borrowing（完全不借）、Full pooling（全部借进来）、Fixed power prior（按用户填的 $`a_0`$ 打折借）。它们是同一个 model， $`a_0`$ 分别是 0、1 和用户填的数。它们借多少是事先定死的，看了数据也不会变，所以不属于甲、乙、丙、丁。它们都可以带 covariates（放进 regression 调整 covariate shift），带不带都是 reference method。它们用来和别的方法比：用户选了 SAM，可以用同一份数据再跑 No borrowing 和 Full pooling，看 SAM 的结果更靠近哪一个。Binary、continuous、survival 都有（4.1、4.2）。
+
+Robust MAP 不是 reference method：用户填的只是一开始的权重，看到 current control 的 outcome 以后，权重会自己变，两边差得多就借得少。
 
 ## 2. 数据情况
 
@@ -70,7 +72,7 @@ Table 1 是论文里 covariates 的 summary，比如平均年龄、男女比例�
 
 | | Historical：IPD + covariates | Historical：IPD，没有 covariates | Historical：只有 summary statistics | Historical：summary statistics + Table 1 |
 |---|---|---|---|---|
-| **Current：IPD + covariates** | ① 甲 12 个<br>乙 4 个：PSCL、PS power prior、PS-stratified KM、Fixed power prior（带 covariates）<br>丙 8 个：NPP、Commensurate、Robust MAP（这三个带 covariates）、LEAP、PS-SAM、PS commensurate、srEC、Case-weighted power prior | ② 甲 12 个 | ③ 甲 11 个 | ⑩ 甲 11 个<br>丙 2 个：BASIS、Entropy balancing<br>丁 1 个：CARB |
+| **Current：IPD + covariates** | ① 甲 12 个<br>乙 3 个：PSCL、PS power prior、PS-stratified KM<br>丙 8 个：NPP、Commensurate、Robust MAP（这三个带 covariates）、LEAP、PS-SAM、PS commensurate、srEC、Case-weighted power prior | ② 甲 12 个 | ③ 甲 11 个 | ⑩ 甲 11 个<br>丙 2 个：BASIS、Entropy balancing<br>丁 1 个：CARB |
 | **Current：IPD，没有 covariates** | ④ 甲 12 个 | ⑤ 甲 12 个 | ⑥ 甲 11 个 | — |
 | **Current：只有 summary statistics** | ⑦ 甲 10 个 | ⑧ 甲 10 个 | ⑨ 甲 10 个 | — |
 
@@ -106,25 +108,25 @@ Table 1 是论文里 covariates 的 summary，比如平均年龄、男女比例�
 
 **格子里的方法**：乙、丙两类的方法后面写 covariates 怎么用：
 
-- **[regression]**：covariates 进 outcome model，用来调整 covariate shift。属于乙还是丙，看借多少由不由 outcome 决定：fixed power prior 的 $`a_0`$ 是用户填的，属于乙；NPP 的 $`a_0`$ 跟着 outcome 变，属于丙。各方法报的是回归系数，还是在 current 全部病人上平均后的差，见第 4 节。
+- **[regression]**：covariates 进 outcome model，用来调整 covariate shift。四类里只有丙的方法这样用；reference methods 也可以这样带 covariates。各方法报的是回归系数，还是在 current 全部病人上平均后的差，见第 4 节。
 - **[PS]**：covariates 只用来算 propensity score（分层、加权或 matching），outcome 那一步不带 covariates。
 - **[calibration]**：给 current 的病人加权，让 covariates 的平均值等于 historical 的 Table 1；不要 historical 的 IPD。只有 BASIS 和 Entropy balancing 用。
 - **[doubly robust]**：outcome regression 加一项按 PS 加权的修正（AIPW 类）。论文的 consistency 保证要看各自的假设；survival 的 package 和论文写法不完全一样，论文的保证不能直接套用。
 
-Reference methods（No borrowing、Full pooling、不带 covariates 的 fixed power prior）不属于四类，不列在格里。
+Reference methods（No borrowing、Full pooling、Fixed power prior，带不带 covariates 都是）不属于四类，不列在格里。
 
 | Endpoint | 类 | 方法 |
 |---|---|---|
 | Binary | 甲 | Robust MAP、SAM、Discount prior、Test-then-pool、Commensurate、NPP、EB-rMAP、Elastic prior、PIP |
-| Binary | 乙 | PSCL [PS]、PS power prior [PS]、Fixed power prior [regression] |
+| Binary | 乙 | PSCL [PS]、PS power prior [PS] |
 | Binary | 丙 | Commensurate [regression]、NPP [regression]、Robust MAP [regression]、LEAP [regression]、PS-SAM [PS]、PS commensurate [PS]、Entropy balancing [calibration] |
 | Binary | 丁 | CARB |
 | Continuous | 甲 | Robust MAP、SAM、Discount prior、Test-then-pool、Commensurate、NPP、EB-rMAP、Elastic prior、EB power prior、PIP |
-| Continuous | 乙 | PSCL [PS]、PS power prior [PS]、Fixed power prior [regression] |
+| Continuous | 乙 | PSCL [PS]、PS power prior [PS] |
 | Continuous | 丙 | Commensurate [regression]、NPP [regression]、Robust MAP [regression]、LEAP [regression]、PS-SAM [PS]、srEC [doubly robust]、Case-weighted power prior [regression]、Entropy balancing [calibration] |
 | Continuous | 丁 | CARB |
 | Survival | 甲 | EXNEX、NPP、Commensurate、SAM、Discount prior、Tan two-step、Elastic prior |
-| Survival | 乙 | PS-stratified KM [PS]、Fixed power prior [regression] |
+| Survival | 乙 | PS-stratified KM [PS] |
 | Survival | 丙 | NPP [regression]、Case-weighted power prior [regression]、PS commensurate [PS]、srEC [doubly robust]、BASIS [calibration] |
 | Survival | 丁 | 没有 |
 
@@ -150,7 +152,7 @@ No borrowing 不看 covariates 时只用 current，historical 是什么数据都
 | Full pooling，不看 covariates | Reference | 不看 | 固定：全借 | ①–⑨ | ①–⑨ | ①–⑥ | 4.1 |
 | Full pooling，调整 covariates | Reference | [regression] | 固定：全借 | ① | ① | ① | 4.1 |
 | Fixed power prior，不看 covariates | Reference | 不看 | 固定： $`a_0`$ 由用户填 | ①–⑨ | ①–⑨ | ①–⑥ | 4.2 |
-| Fixed power prior，调整 covariates | 乙 | [regression] | 不看 outcome： $`a_0`$ 由用户填 | ① | ① | ① | 4.2 |
+| Fixed power prior，调整 covariates | Reference | [regression] | 固定： $`a_0`$ 由用户填 | ① | ① | ① | 4.2 |
 | NPP，不看 covariates | 甲 | 不看 | marginal outcome shift： $`a_0`$ 和数据一起估，两边 outcome 越不像， $`a_0`$ 一般越小 | ①–⑨ | ①–⑨ | ①–⑥ | 4.3 |
 | NPP，调整 covariates | 丙 | [regression] | residual outcome shift：同样估 $`a_0`$ ，但比的是 covariates 解释不了的差 | ① | ① | ① | 4.3 |
 | Robust MAP，不看 covariates | 甲 | 不看 | marginal outcome shift：两边 outcome 冲突时，posterior 里 vague 部分的权重变大 | ①–⑨ | ①–⑨ | — | 4.4 |
@@ -215,14 +217,14 @@ No borrowing 不看 covariates 时只用 current，historical 是什么数据都
 | Covariates | 用户选；调整时 [regression] | 同左 | 同左；调整时 HR 是 conditional 的 |
 | 报什么 | Risk difference（在 current 全部病人上平均） | Mean difference（ $`\gamma`$ ） | Log HR、RMST difference、每个 arm 在 $`t^*`$ 时的 survival，都来自同一次 fit |
 
-### 4.2 Fixed power prior
+### 4.2 Fixed power prior（reference method）
 
-每个 external study 的 likelihood 取 $`a_{0h}`$ 次方（等于 log-likelihood 乘 $`a_{0h}`$ ）， $`a_{0h}\in[0,1]`$ 由用户事先定，不看两边像不像。我们直接调用 hdbayes 算：binary、continuous 每个 study 各有一个 $`a_{0h}`$ ，和 Ibrahim & Chen (2000) 原文一样；survival 照 hdbayes，几个 study 共用一个 $`a_0`$ 。不看 covariates 时它是 reference method；调整 covariates 时，external 和 current 共用 covariates 的斜率，属于乙。 $`a_0`$ 必须填，没有默认。
+每个 external study 的 likelihood 取 $`a_{0h}`$ 次方（等于 log-likelihood 乘 $`a_{0h}`$ ）， $`a_{0h}\in[0,1]`$ 由用户事先定，不看两边像不像。我们直接调用 hdbayes 算：binary、continuous 每个 study 各有一个 $`a_{0h}`$ ，和 Ibrahim & Chen (2000) 原文一样；survival 照 hdbayes，几个 study 共用一个 $`a_0`$ 。它是 reference method，带不带 covariates 都是；调整 covariates 时，external 和 current 共用 covariates 的斜率。 $`a_0`$ 必须填，没有默认。
 
 | | Binary | Continuous | Survival |
 |---|---|---|---|
 | 状态 | 能跑 | 能跑 | 能跑 |
-| 类 | 不看 covariates 时：reference method，借多少不看 shift；调整 covariates 时：乙，只看 covariate shift | 同左 | 同左 |
+| 类 | Reference method，借多少不看 shift | 同左 | 同左 |
 | 适用的数据情况（第 2 节） | 不看 covariates 时：情况 ①–⑨；调整 covariates 时：情况 ① | 不看 covariates 时：情况 ①–⑨；调整 covariates 时：情况 ① | 不看 covariates 时：情况 ①–⑥；调整 covariates 时：情况 ① |
 | 用什么算 | hdbayes 0.2.0 `glm.pp`（logistic），要 CmdStan | hdbayes 0.2.0 `glm.pp`（gaussian），要 CmdStan | hdbayes 0.2.0 `pwe.pp`（Psioda, Soukup & Ibrahim 2018 的 model），要 CmdStan |
 | 代码 | [35_engine_power_prior_hdbayes.R](https://github.com/SteveGaoQX/borrowing-dashboard/blob/main/engines/R/35_engine_power_prior_hdbayes.R) | [35_engine_power_prior_hdbayes.R](https://github.com/SteveGaoQX/borrowing-dashboard/blob/main/engines/R/35_engine_power_prior_hdbayes.R) | [35_engine_power_prior_survival.R](https://github.com/SteveGaoQX/borrowing-dashboard/blob/main/engines/R/35_engine_power_prior_survival.R) |
