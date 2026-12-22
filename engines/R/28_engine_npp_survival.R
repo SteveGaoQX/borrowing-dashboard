@@ -71,7 +71,8 @@ engine_npp_quadrature_survival <- function(dataset, params, estimand, execution,
       list(weight = 1, shape = pr$shape[k], rate = pr$rate[k], interval = k, component = "npp_plug_in_a0_posterior_mean")),
     survival_ene = list(posterior = pr$shape + cc$r, reference = vague$shape + cc$r,
                         reference_label = "no borrowing Gamma posterior; NPP ENE uses plug-in a0"))
-  out$warnings <- "Survival NPP comparison ENE and prior-predictive metrics use a plug-in prior at posterior mean a0; survival/RMST estimates integrate over a0."
+  out$warnings <- paste0("Survival NPP comparison ENE and prior-predictive metrics use a plug-in prior at posterior mean a0; survival/RMST estimates integrate over a0.",
+                         if (!is.null(lhr)) " The log HR integrates over the same a0 posterior (from the current controls); the treatment arm does not inform a0." else "")
   out$engine <- engine_meta("quadrature", "borrowengines", "engine_npp_quadrature_survival")
   out
 }

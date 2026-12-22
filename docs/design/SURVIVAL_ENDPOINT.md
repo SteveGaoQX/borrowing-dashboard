@@ -225,9 +225,12 @@ two-pass logit quadrature. A single a0 per posterior draw is used for every
 control interval; treatment hazards are updated independently from treatment
 data. Existing survival helpers produce the curves and RMST outputs.
 
-This engine (NPP engine `quadrature` since NPP 2.0, kept as a reference; the default is hdbayes, section above)
-refuses log_hr quantities and decision rules, in both Python and R: the proportional-hazards working model requires a
-separate joint a0/log-HR calculation. No covariates or smoothing priors across intervals are supported.
+This engine (NPP engine `quadrature`, chosen when any external study is interval summaries; hdbayes on records,
+section above) gives the log HR from the closed-form engines' proportional-hazards working model
+(`log_hr_gamma_quadrature`), its control prior mixed over the a0 nodes with a0's posterior weights
+(`log_hr_gamma_mixture`, 25_survival.R): a cut, the same a0 posterior as for RMST and survival, from the current
+controls; the treatment arm does not inform a0 (under the joint working-model posterior it would, and where
+proportional hazards fail badly the two differ). No covariates or smoothing priors across intervals are supported.
 
 Comparison ENE and prior-predictive metrics use a labelled Gamma plug-in prior at
 posterior mean a0, consistent with the plug-in convention of other A2 endpoints.

@@ -182,7 +182,10 @@ log_hr_gamma_quadrature <- function(shape, rate, cc, tt, prior, nd, n_grid = 400
 }
 
 # The same working model when the control prior is a mixture over a0 (NPP: Gamma(shape(a0), rate(a0)) at the a0 nodes
-# with posterior weights w): the log HR posterior is the mixture sum_j w_j p(beta | data, a0_j). Each node's density is
+# with posterior weights w): the log HR posterior is the mixture sum_j w_j p(beta | data, a0_j). The weights are a0's
+# posterior under the method's own model (NPP: from the current controls; the treatment arm, with its own hazards there,
+# carries no information on a0), the same a0 as for RMST and survival: a cut, not the joint posterior of (a0, beta) under
+# the working model, which would also let the treatment arm move a0 where proportional hazards fail. Each node's density is
 # evaluated on one common grid and normalised there, then mixed; mean, sd, interval and draws come from the mixture.
 # The grid spans the per-node ranges of log_hr_gamma_quadrature at the smallest, the weighted mean and the largest a0
 # that carry weight, widened until every node's log density is 40 units below its top at both ends, with at least 100
@@ -210,6 +213,8 @@ log_hr_gamma_mixture <- function(shapes, rates, w, cc, tt, prior, nd, n_grid = 4
     half <- (hi - lo); lo <- lo - half / 2; hi <- hi + half / 2
   }
   if (wide) stop("log HR mixture over a0: could not bound the range of the posterior", call. = FALSE)
+  if ((hi - lo) / (G - 1) > sd0 / 20)
+    stop("log HR mixture over a0: the posterior is too wide at small a0 and too narrow at large a0 for one grid; request survival and RMST quantities only, or a narrower log_hr_prior", call. = FALSE)
   log_hr_grid_summary(g, dens, nd)
 }
 

@@ -68,7 +68,7 @@ can therefore use it in the ordinary workflow too.
 - The plan carries the platform's example decision rule; its probability cut-off (0.975) is a review question too
   (`decision_rule_questions`). The planning agent's starting draft drops the rule and that question together.
 - A configuration the gates refuse is dropped with the gates' reason. The anchors are never dropped. One example:
-  survival NPP has no log HR yet, while the survival estimand reports one.
+  an override naming survival NPP's engine hdbayes on data whose external studies are interval summaries only.
 - An override that changes a parameter also rewrites that configuration's label and id from the values that will run
   (PP_FIXED with a0 0.3 becomes `pp_fixed`, "Power prior with fixed discount a0 (a0 = 0.3; set by the analyst)"), because the example
   plan's names spell out its own values (`pp_a0_0.5`, "Power prior a0 = 0.5").
