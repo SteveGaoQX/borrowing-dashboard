@@ -77,7 +77,7 @@ Table 1 是论文里 covariates 的 summary，比如平均年龄、男女比例�
 | **Current：只有 summary statistics** | ⑦ 甲 10 个 | ⑧ 甲 10 个 | ⑨ 甲 10 个 | — |
 
 - **甲的 12 个**：NPP、Commensurate、Robust MAP（这三个不带 covariates）、SAM、Discount prior、Test-then-pool、Elastic prior、EB power prior、EB-rMAP、PIP、EXNEX、Tan two-step。
-- **11 个的格**：少 Tan two-step，它两边都要 IPD。
+- **11 个的格**：少 Tan two-step。我们两步都用 Cox，Cox 要知道每个病人什么时候出 event，所以两边都要 IPD。
 - **10 个的格**：再少 EXNEX，它只做 survival，而 survival 的 current 必须有 IPD。
 
 这里三种 endpoint 合在一起数；每个方法能做哪种 endpoint，见 3.2。
@@ -668,7 +668,7 @@ Binary 不做（论文和作者代码都没有）。
 | 符号 | $`Z`$ ：treatment 是 1，control 是 0； $`E`$ ：external control 是 1； $`w`$ ：1 是全借，0 是不借 |
 | 结果怎么算 | Log HR 是第二步 $`Z`$ 的系数，SE 用 coxph 的 robust（sandwich）SE， $`w`$ 当固定；decision rule 用 one-sided Wald。RMST difference 从第二步的拟合在 $`t^*`$ 处算，SE 用 bootstrap：treatment、trial control、external control 各自重抽，两步都重做，默认 100 次 |
 | Current 要什么 | IPD，有 covariates 也不用； $`t^*`$ 不能超过两个 current arm 里较短的最长随访 |
-| External 要什么 | IPD；几个 study 合成一组 |
+| External 要什么 | IPD，因为 Cox 要每个病人的 time 和 event；几个 study 合成一组 |
 | Covariates | 不用 |
 | 报什么 | Log HR、RMST difference、权重 $`w`$ 和 $`\lvert\hat\beta_{\text{ext}}\rvert`$ |
 
