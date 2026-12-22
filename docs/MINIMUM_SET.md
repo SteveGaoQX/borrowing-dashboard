@@ -70,13 +70,13 @@ Table 1 是论文里 covariates 的 summary，比如平均年龄、男女比例�
 
 | | Historical：IPD + covariates | Historical：IPD，没有 covariates | Historical：只有 summary statistics | Historical：summary statistics + Table 1 |
 |---|---|---|---|---|
-| **Current：IPD + covariates** | ① 甲 12 个<br>乙 4 个：PSCL、PS power prior、PS-stratified KM、Fixed power prior（带 covariates）<br>丙 8 个：NPP、Commensurate、Robust MAP（这三个带 covariates）、LEAP、PS-SAM、PS commensurate、srEC、Case-weighted power prior | ② 甲 12 个 | ③ 甲 9 个 | ⑩ 甲 9 个<br>丙 2 个：BASIS、Entropy balancing<br>丁 1 个：CARB |
-| **Current：IPD，没有 covariates** | ④ 甲 12 个 | ⑤ 甲 12 个 | ⑥ 甲 9 个 | — |
-| **Current：只有 summary statistics** | ⑦ 甲 8 个 | ⑧ 甲 8 个 | ⑨ 甲 8 个 | — |
+| **Current：IPD + covariates** | ① 甲 12 个<br>乙 4 个：PSCL、PS power prior、PS-stratified KM、Fixed power prior（带 covariates）<br>丙 8 个：NPP、Commensurate、Robust MAP（这三个带 covariates）、LEAP、PS-SAM、PS commensurate、srEC、Case-weighted power prior | ② 甲 12 个 | ③ 甲 11 个 | ⑩ 甲 11 个<br>丙 2 个：BASIS、Entropy balancing<br>丁 1 个：CARB |
+| **Current：IPD，没有 covariates** | ④ 甲 12 个 | ⑤ 甲 12 个 | ⑥ 甲 11 个 | — |
+| **Current：只有 summary statistics** | ⑦ 甲 10 个 | ⑧ 甲 10 个 | ⑨ 甲 10 个 | — |
 
 - **甲的 12 个**：NPP、Commensurate、Robust MAP（这三个不带 covariates）、SAM、Discount prior、Test-then-pool、Elastic prior、EB power prior、EB-rMAP、PIP、EXNEX、Tan two-step。
-- **9 个的格**：少 NPP、Commensurate 和 Tan two-step，它们两边都要 IPD。
-- **8 个的格**：再少 EXNEX，它只做 survival，而 survival 的 current 必须有 IPD。
+- **11 个的格**：少 Tan two-step，它两边都要 IPD。
+- **10 个的格**：再少 EXNEX，它只做 survival，而 survival 的 current 必须有 IPD。
 
 这里三种 endpoint 合在一起数；每个方法能做哪种 endpoint，见 3.2。
 
@@ -91,13 +91,12 @@ Table 1 是论文里 covariates 的 summary，比如平均年龄、男女比例�
 **怎么用这些情况：**
 
 - **要调整 covariate shift（乙、丙），两边都要有 covariates 的信息**：情况 ① 两边都有 IPD 和 covariates；情况 ⑩ 的 historical 有 outcome 的 summary statistics 和 Table 1，要用 BASIS 或 Entropy balancing（4.23、4.25）。
-- **Binary、continuous 不看 covariates 的方法分两种**，看它拿什么数据去算：
-  - **直接用 n 和 events（continuous 是 n、mean、SD）算的，①–⑨ 都能用**：Robust MAP、SAM、Discount prior、Test-then-pool、Elastic prior、EB-rMAP、EB power prior、PIP。这时有没有 IPD，结果一样。
-  - **用每个病人一行的数据做 regression 的，要 IPD**：Fixed power prior、NPP、Commensurate 和 Full pooling 两边都要 IPD，只能用在 ①、②、④、⑤；No borrowing 只要 current 有 IPD，能用在 ①–⑥。
+- **Binary、continuous 不看 covariates 的方法，①–⑨ 都能用**：binary 可以直接用 n 和 events 算，continuous 直接用 n、mean、SD 算。
+  - No borrowing、Full pooling、Fixed power prior、NPP、Commensurate 有两种算法：两边都有 IPD 时用每个病人一行的数据做 regression；只有 summary statistics 时直接用公式或 summary 的 likelihood 算，写在第 4 节"只有 summary statistics 时"那一行。两种算法的 prior 和对 SD 的处理不完全一样，所以结果会差一点。
   - Continuous 只有 n、mean、SD 时，只能用 normal model；想换别的分布就要 IPD。
-- **Survival 的 current 必须有 IPD**，所以只用到情况 ①–⑥ 和 ⑩。Historical 只有 summary statistics 时（情况 ③、⑥），能不能用看方法：直接用每段 events 和 exposure 算的可以（EXNEX、SAM、Discount prior），但 Studio 的上传页还不能收这种数据（第 6 节）；用每个病人一行的数据算的不行（Fixed power prior、NPP、Commensurate、Full pooling、Tan two-step、Elastic prior）。
+- **Survival 的 current 必须有 IPD**，所以只用到情况 ①–⑥ 和 ⑩。Historical 只有 summary statistics 时（情况 ③、⑥），能不能用看方法：piecewise exponential 的方法可以，直接用每段的 events 和 exposure 算，但 Studio 的上传页还不能收这种数据（第 6 节）；Tan two-step 和 Elastic prior 不行，因为要每个人的随访时间。
 - **情况 ⑦–⑨ 不常见**：current 是用户自己的 trial，一般有 IPD。
-- **不从 summary statistics 还原 IPD。** 比如只知道 10 个人里 3 个有 event，不能造出 3 行 1、7 行 0 再去跑要 IPD 的方法。要 IPD 的方法，只有 summary statistics 时就算不能用。
+- **不从 summary statistics 还原 IPD。** 比如只知道 10 个人里 3 个有 event，不能造出 3 行 1、7 行 0 再去跑。必须要 IPD 的方法，只有 summary statistics 时就不能用。
 - **不考虑"outcome 只有 summary statistics、covariates 却是每个病人一行"**：outcome 和 covariates 没法逐个病人对上，用不了要 IPD 的方法。
 - **情况 ⑩**：能用上 Table 1 的方法有 BASIS（survival）、Entropy balancing 和 CARB（binary、continuous），见 4.23–4.25。不用 Table 1 的方法，按情况 ③ 选。
 
@@ -135,24 +134,24 @@ Reference methods（No borrowing、Full pooling、不带 covariates 的 fixed po
 
 最后三列写的是：你手上的数据是第 2 节的哪种情况时，可以用这个方法。
 
-- **①–⑨**：①到⑨ 随便哪种情况都能用。比如 binary 的 SAM 只要两边的 n 和 events，①到⑨ 都有这两个数。
-- **①–⑥**：current 必须有 IPD，historical 随便哪种都行，所以 ⑦⑧⑨ 不能用。
-- **①、②、④、⑤**：两边都要有 IPD，有没有 covariates 都行。比如 binary 的 NPP 用每个病人一行的数据做 logistic regression，只有 n 和 events 就不能用。
+- **①–⑨**：①到⑨ 随便哪种情况都能用。比如 binary 的 SAM 只要两边的 n 和 events，①到⑨ 都有这两个数（有 IPD 时加起来就是）。
+- **①–⑥**：survival 的 current 必须有 IPD，所以 ⑦⑧⑨ 不能用。
+- **①、②、④、⑤**：两边都要有 IPD，有没有 covariates 都行。
 - **①**：两边都要有 IPD 和 covariates。
 - **⑩**：historical 要有 Table 1。
 - **—**：这一行的方法不做这种 endpoint。比如 EXNEX 只做 survival，所以 binary 和 continuous 是"—"。
 
-No borrowing 不看 covariates 时只用 current 的 IPD，historical 是什么数据都不影响，所以是 ①–⑥。数据是 ⑩ 但方法不用 Table 1 时，当成 ③ 看。
+No borrowing 不看 covariates 时只用 current，historical 是什么数据都不影响，所以 binary、continuous 是 ①–⑨。数据是 ⑩ 但方法不用 Table 1 时，当成 ③ 看。
 
 | 方法 | 类 | Covariates 怎么用 | 借多少看什么 | Binary：哪些情况能用 | Continuous：哪些情况能用 | Survival：哪些情况能用 | 详见 |
 |---|---|---|---|---|---|---|---|
-| No borrowing，不看 covariates | Reference | 不看 | 固定：不借 | ①–⑥ | ①–⑥ | ①–⑥ | 4.1 |
+| No borrowing，不看 covariates | Reference | 不看 | 固定：不借 | ①–⑨ | ①–⑨ | ①–⑥ | 4.1 |
 | No borrowing，调整 covariates | Reference | [regression] | 固定：不借 | ① | ① | ① | 4.1 |
-| Full pooling，不看 covariates | Reference | 不看 | 固定：全借 | ①、②、④、⑤ | ①、②、④、⑤ | ①、②、④、⑤ | 4.1 |
+| Full pooling，不看 covariates | Reference | 不看 | 固定：全借 | ①–⑨ | ①–⑨ | ①–⑥ | 4.1 |
 | Full pooling，调整 covariates | Reference | [regression] | 固定：全借 | ① | ① | ① | 4.1 |
-| Fixed power prior，不看 covariates | Reference | 不看 | 固定： $`a_0`$ 由用户填 | ①、②、④、⑤ | ①、②、④、⑤ | ①、②、④、⑤ | 4.2 |
+| Fixed power prior，不看 covariates | Reference | 不看 | 固定： $`a_0`$ 由用户填 | ①–⑨ | ①–⑨ | ①–⑥ | 4.2 |
 | Fixed power prior，调整 covariates | 乙 | [regression] | 不看 outcome： $`a_0`$ 由用户填 | ① | ① | ① | 4.2 |
-| NPP，不看 covariates | 甲 | 不看 | marginal outcome shift： $`a_0`$ 和数据一起估，两边 outcome 越不像， $`a_0`$ 一般越小 | ①、②、④、⑤ | ①、②、④、⑤ | ①、②、④、⑤ | 4.3 |
+| NPP，不看 covariates | 甲 | 不看 | marginal outcome shift： $`a_0`$ 和数据一起估，两边 outcome 越不像， $`a_0`$ 一般越小 | ①–⑨ | ①–⑨ | ①–⑥ | 4.3 |
 | NPP，调整 covariates | 丙 | [regression] | residual outcome shift：同样估 $`a_0`$ ，但比的是 covariates 解释不了的差 | ① | ① | ① | 4.3 |
 | Robust MAP，不看 covariates | 甲 | 不看 | marginal outcome shift：两边 outcome 冲突时，posterior 里 vague 部分的权重变大 | ①–⑨ | ①–⑨ | — | 4.4 |
 | Robust MAP，调整 covariates | 丙 | [regression] | residual outcome shift：同样看 vague 部分的权重，但比的是 covariates 解释不了的差 | ① | ① | — | 4.4 |
@@ -160,7 +159,7 @@ No borrowing 不看 covariates 时只用 current 的 IPD，historical 是什么�
 | SAM | 甲 | 不看 | marginal outcome shift：比较 current control "等于 historical 的中心"和"差 $`\delta`$ "的 likelihood | ①–⑨ | ①–⑨ | ①–⑥ | 4.6 |
 | Discount prior | 甲 | 不看 | marginal outcome shift：比两边的 posterior，得到一个 tail probability $`\hat p`$ ，换成权重 $`\alpha`$ | ①–⑨ | ①–⑨ | ①–⑥ | 4.7 |
 | Test-then-pool | 甲 | 不看 | marginal outcome shift：检验两边 outcome 有没有差异，只有全借和不借 | ①–⑨ | ①–⑨ | — | 4.8 |
-| Commensurate，不看 covariates | 甲 | 不看 | marginal outcome shift： $`\tau`$ 和数据一起估，两边 control 越像， $`\tau`$ 越大 | ①、②、④、⑤ | ①、②、④、⑤ | ①、②、④、⑤ | 4.9 |
+| Commensurate，不看 covariates | 甲 | 不看 | marginal outcome shift： $`\tau`$ 和数据一起估，两边 control 越像， $`\tau`$ 越大 | ①–⑨ | ①–⑨ | ①–⑥ | 4.9 |
 | Commensurate，调整 covariates | 丙 | [regression] | residual outcome shift：同样估 $`\tau`$ ，但比的是调整 covariates 以后的 control intercept | ① | ① | — | 4.9 |
 | EB power prior | 甲 | 不看 | marginal outcome shift：取让 current control 的 marginal likelihood 最大的权重 $`\hat\delta`$ | — | ①–⑨ | — | 4.10 |
 | EB-rMAP | 甲 | 不看 | marginal outcome shift：按 current control 的 prior predictive p 值选 vague 部分的权重 | ①–⑨ | ①–⑨ | — | 4.11 |
@@ -203,15 +202,16 @@ No borrowing 不看 covariates 时只用 current 的 IPD，historical 是什么�
 |---|---|---|---|
 | 状态 | 能跑 | 能跑 | 能跑 |
 | 类 | Reference method，借多少不看 shift | 同左 | 同左 |
-| 适用的数据情况（第 2 节） | No borrowing：情况 ①–⑥，调整 covariates 时 ①<br>Full pooling：情况 ①、②、④、⑤，调整 covariates 时 ① | No borrowing：情况 ①–⑥，调整 covariates 时 ①<br>Full pooling：情况 ①、②、④、⑤，调整 covariates 时 ① | No borrowing：情况 ①–⑥，调整 covariates 时 ①<br>Full pooling：情况 ①、②、④、⑤，调整 covariates 时 ① |
+| 适用的数据情况（第 2 节） | No borrowing：情况 ①–⑨，调整 covariates 时 ①<br>Full pooling：情况 ①–⑨，调整 covariates 时 ① | No borrowing：情况 ①–⑨，调整 covariates 时 ①<br>Full pooling：情况 ①–⑨，调整 covariates 时 ① | No borrowing：情况 ①–⑥，调整 covariates 时 ①<br>Full pooling：情况 ①–⑥，调整 covariates 时 ① |
 | 用什么算 | hdbayes 0.2.0：No borrowing 用 `glm.post`，Full pooling 用 `glm.pp` 取 $`a_0=1`$ ；要 CmdStan | 同左 | hdbayes 0.2.0：`pwe.post`、`pwe.pp` 取 $`a_0=1`$ |
 | 代码 | [35_engine_power_prior_hdbayes.R](https://github.com/SteveGaoQX/borrowing-dashboard/blob/main/engines/R/35_engine_power_prior_hdbayes.R) | [35_engine_power_prior_hdbayes.R](https://github.com/SteveGaoQX/borrowing-dashboard/blob/main/engines/R/35_engine_power_prior_hdbayes.R) | [35_engine_power_prior_survival.R](https://github.com/SteveGaoQX/borrowing-dashboard/blob/main/engines/R/35_engine_power_prior_survival.R) |
 | Model | 每个病人一行： $`y_i\sim\text{Bernoulli}(p_i)`$ ， $`\mathrm{logit}\,p_i=\alpha+\gamma z_i+x_i^\top\beta`$ 。No borrowing 只放 current 的病人；Full pooling 再放 external control 的病人（ $`z_i=0`$ ），和 current 共用 $`\alpha`$ 、 $`\beta`$ ，likelihood 不打折 | $`y_i\sim N(\alpha+\gamma z_i+x_i^\top\beta,\ \sigma^2)`$ ，所有人共用一个 $`\sigma^2`$ ，一起估；external 同左 | 时间按上传数据里的切点 $`0=b_0\lt \dots\lt b_K`$ 分段， $`b_K`$ 以后算 censored；第 $`k`$ 段 $`h_i(t)=\lambda_k\exp(\gamma z_i+x_i^\top\beta)`$ （PH）；censoring 和 outcome 独立；Full pooling 时 external control 和 current control 共用 $`\lambda_k`$ |
 | Prior（默认） | $`\alpha\sim N(0,1.8^2)`$ ，在 control rate 上接近 Beta(1,1)； $`\gamma\sim N(0,10^2)`$ ； $`\beta\sim N(0,10^2)`$ | $`\sigma_{\text{ref}}`$ 是 current control 的样本 SD： $`\alpha\sim N(0,(100\sigma_{\text{ref}})^2)`$ ； $`\gamma`$ 、 $`\beta\sim N(0,(10\sigma_{\text{ref}})^2)`$ ； $`\sigma^2\sim`$ half-normal $`(0,(10\sigma_{\text{ref}}^2)^2)`$ | 每段 $`\lambda_k\sim`$ half-normal(0, 10)； $`\gamma`$ （log HR） $`\sim N(0,10^2)`$ ； $`\beta\sim N(0,10^2)`$ |
 | 符号 | $`z_i`$ ：treatment 是 1，control 是 0； $`x_i`$ ：covariates，先减平均、除以 SD，所以 $`\alpha`$ 是 covariates 取平均值时 control 的 log odds， $`\beta`$ 的 prior 是按每个 SD 算的；不看 covariates 时没有 $`x_i^\top\beta`$ | 同左； $`\alpha`$ 是 control 的 mean | $`\lambda_k`$ ：control 第 $`k`$ 段的 baseline hazard； $`\gamma`$ ：log HR； $`x_i`$ ：covariates |
 | 结果怎么算 | 每个 posterior draw 上，把 current 每个病人的 $`z`$ 分别设成 1 和 0 算 $`p`$ ，在 current 全部病人上平均，得到 $`p_T`$ 、 $`p_C`$ 和 risk difference。不看 covariates 时就是 $`\mathrm{logit}^{-1}(\alpha+\gamma)-\mathrm{logit}^{-1}(\alpha)`$ | Mean difference 就是 $`\gamma`$ | Log HR 就是 $`\gamma`$ （调整时是 conditional 的）； $`t^*`$ 时的 survival 和 RMST 用同一组 draws 算，调整时在 current 全部病人上平均 |
-| Current 要什么 | IPD；调整时 IPD 加 covariates | 同左 | 同左 |
-| External 要什么 | No borrowing 不用；Full pooling：IPD，调整时 IPD 加 covariates | 同左 | No borrowing 不用；Full pooling：IPD，调整时每个 external study 都要 IPD 加 covariates |
+| 只有 summary statistics 时 | 不看 covariates，直接算： $`p_C\mid\text{data}\sim\text{Beta}(1+\sum_h a_{0h}y_h+y_C,\ 1+\sum_h a_{0h}(n_h-y_h)+n_C-y_C)`$ 。No borrowing 取 $`a_0=0`$ ，Full pooling 取 $`a_0=1`$ 。Treatment 不借， $`p_T\mid\text{data}\sim\text{Beta}(1+y_T,\ 1+n_T-y_T)`$ 。 $`y`$ 、 $`n`$ ：events 和人数，下标 $`h`$ 是第 $`h`$ 个 study | 不看 covariates，直接算：每个 arm、每个 study 的 SD 当成已知，control mean 的 prior 和各个 $`\bar y`$ 按 precision 加权平均，historical 的 precision 乘 $`a_{0h}`$ 。No borrowing 取 $`a_0=0`$ ，Full pooling 取 $`a_0=1`$ | 不看 covariates，直接算：control 每段 $`\lambda_k\sim\text{Gamma}(a+\sum_h a_0 r_{hk}+r_{Ck},\ b+\sum_h a_0 E_{hk}+E_{Ck})`$ ， $`a`$ 、 $`b`$ 是 prior 的参数；treatment 每段的 hazard 自己估，不假设 PH。No borrowing 取 $`a_0=0`$ ，Full pooling 取 $`a_0=1`$ 。 $`r`$ 、 $`E`$ ：每段的 events 和 exposure |
+| Current 要什么 | 每个 arm 的 n 和 events；调整时 IPD 加 covariates | 每个 arm 的 n、mean、SD；调整时 IPD | IPD |
+| External 要什么 | No borrowing 不用；Full pooling：summary statistics，调整时 IPD 加 covariates | 同左 | Full pooling：每段 events 和 exposure，调整时每个 external study 都要 IPD 加 covariates |
 | Covariates | 用户选；调整时 [regression] | 同左 | 同左；调整时 HR 是 conditional 的 |
 | 报什么 | Risk difference（在 current 全部病人上平均） | Mean difference（ $`\gamma`$ ） | Log HR、RMST difference、每个 arm 在 $`t^*`$ 时的 survival，都来自同一次 fit |
 
@@ -223,7 +223,7 @@ No borrowing 不看 covariates 时只用 current 的 IPD，historical 是什么�
 |---|---|---|---|
 | 状态 | 能跑 | 能跑 | 能跑 |
 | 类 | 不看 covariates 时：reference method，借多少不看 shift；调整 covariates 时：乙，只看 covariate shift | 同左 | 同左 |
-| 适用的数据情况（第 2 节） | 不看 covariates 时：情况 ①、②、④、⑤；调整 covariates 时：情况 ① | 不看 covariates 时：情况 ①、②、④、⑤；调整 covariates 时：情况 ① | 不看 covariates 时：情况 ①、②、④、⑤；调整 covariates 时：情况 ① |
+| 适用的数据情况（第 2 节） | 不看 covariates 时：情况 ①–⑨；调整 covariates 时：情况 ① | 不看 covariates 时：情况 ①–⑨；调整 covariates 时：情况 ① | 不看 covariates 时：情况 ①–⑥；调整 covariates 时：情况 ① |
 | 用什么算 | hdbayes 0.2.0 `glm.pp`（logistic），要 CmdStan | hdbayes 0.2.0 `glm.pp`（gaussian），要 CmdStan | hdbayes 0.2.0 `pwe.pp`（Psioda, Soukup & Ibrahim 2018 的 model），要 CmdStan |
 | 代码 | [35_engine_power_prior_hdbayes.R](https://github.com/SteveGaoQX/borrowing-dashboard/blob/main/engines/R/35_engine_power_prior_hdbayes.R) | [35_engine_power_prior_hdbayes.R](https://github.com/SteveGaoQX/borrowing-dashboard/blob/main/engines/R/35_engine_power_prior_hdbayes.R) | [35_engine_power_prior_survival.R](https://github.com/SteveGaoQX/borrowing-dashboard/blob/main/engines/R/35_engine_power_prior_survival.R) |
 | Model | 每个病人一行： $`y_i\sim\text{Bernoulli}(p_i)`$ ， $`\mathrm{logit}\,p_i=\alpha+\gamma z_i+x_i^\top\beta`$ 。Posterior $`\propto L_{\text{cur}}(\alpha,\gamma,\beta)\prod_h L_h(\alpha,\beta)^{a_{0h}}\times`$ prior。External 病人都是 control（ $`z_i=0`$ ），和 current 共用 $`\alpha`$ 、 $`\beta`$ ；只有 current 有 treatment，external 通过共用的 $`\alpha`$ 、 $`\beta`$ 间接影响 $`\gamma`$ | 每个病人一行： $`y_i\sim N(\alpha+\gamma z_i+x_i^\top\beta,\ \sigma^2)`$ ，current 和 external 所有人共用一个 $`\sigma^2`$ ，一起估。Posterior $`\propto L_{\text{cur}}\prod_h L_h^{a_{0h}}\times`$ prior。External 病人都是 control，和 current 共用 $`\alpha`$ 、 $`\beta`$ 、 $`\sigma^2`$ | 时间按上传数据里的切点 $`0=b_0\lt \dots\lt b_K`$ 分段， $`b_K`$ 以后算 censored；第 $`k`$ 段 $`h_i(t)=\lambda_k\exp(\gamma z_i+x_i^\top\beta)`$ （PH）；censoring 和 outcome 独立。Posterior $`\propto L_{\text{cur}}\,L_{\text{ext}}^{a_0}\times`$ prior。External 病人都是 control，和 current 共用 $`\lambda_k`$ 、 $`\beta`$ ；只有 current 有 treatment，external 通过共用的 $`\lambda_k`$ 、 $`\beta`$ 间接影响 $`\gamma`$ |
@@ -231,8 +231,9 @@ No borrowing 不看 covariates 时只用 current 的 IPD，historical 是什么�
 | Prior（默认） | $`\alpha\sim N(0,1.8^2)`$ ，在 control rate 上接近 Beta(1,1)； $`\gamma\sim N(0,10^2)`$ ； $`\beta\sim N(0,10^2)`$ | $`\sigma_{\text{ref}}`$ 是 current control 的样本 SD： $`\alpha\sim N(0,(100\sigma_{\text{ref}})^2)`$ ； $`\gamma`$ 、 $`\beta\sim N(0,(10\sigma_{\text{ref}})^2)`$ ； $`\sigma^2\sim`$ half-normal $`(0,(10\sigma_{\text{ref}}^2)^2)`$ | 每段 $`\lambda_k\sim`$ half-normal(0, 10)； $`\gamma\sim N(0,10^2)`$ ； $`\beta\sim N(0,10^2)`$ |
 | 符号 | $`z_i`$ ：treatment 是 1，control 是 0。 $`x_i`$ ：covariates，在 current 和 $`a_{0h}\gt 0`$ 的 study 上减平均、除以 SD，所以 $`\alpha`$ 是 covariates 取平均值时 control 的 log odds， $`\beta`$ 的 prior 按每个 SD 算；不看 covariates 时没有 $`x_i^\top\beta`$ 。 $`L_{\text{cur}}`$ 、 $`L_h`$ ：current、第 $`h`$ 个 external study 的 likelihood | $`z_i`$ 、 $`x_i`$ 、 $`L`$ 的意思和 binary 一样； $`\alpha`$ 是 covariates 取平均值时 control 的 mean； $`\gamma`$ 是 mean difference | $`\lambda_k`$ ：control 第 $`k`$ 段的 baseline hazard； $`\gamma`$ ：log HR； $`x_i`$ ：covariates； $`L_{\text{ext}}`$ ：所有 external 病人合起来的 likelihood |
 | 结果怎么算 | 每个 posterior draw 上，把 current 每个病人的 $`z`$ 分别设成 1 和 0 算 $`p`$ ，在 current 全部病人上平均，得到 $`p_T`$ 、 $`p_C`$ 和 risk difference。不看 covariates 时就是 $`\mathrm{logit}^{-1}(\alpha+\gamma)-\mathrm{logit}^{-1}(\alpha)`$ | Mean difference 就是 $`\gamma`$ | Log HR 就是 $`\gamma`$ （调整时是 conditional 的）； $`t^*`$ 时的 survival 和 RMST 用同一组 draws 算，调整时在 current 全部病人上平均 |
-| Current 要什么 | IPD | 同左 | 同左 |
-| External 要什么 | IPD；几个 study 各给 $`a_{0h}`$ 时要有 study 列 | 同左 | IPD |
+| 只有 summary statistics 时 | 不看 covariates，直接算： $`p_C\mid\text{data}\sim\text{Beta}(1+\sum_h a_{0h}y_h+y_C,\ 1+\sum_h a_{0h}(n_h-y_h)+n_C-y_C)`$ 。Treatment 不借， $`p_T\mid\text{data}\sim\text{Beta}(1+y_T,\ 1+n_T-y_T)`$ 。 $`y`$ 、 $`n`$ ：events 和人数，下标 $`h`$ 是第 $`h`$ 个 study | 不看 covariates，直接算：每个 arm、每个 study 的 SD 当成已知，control mean 的 prior 和各个 $`\bar y`$ 按 precision 加权平均，historical 的 precision 乘 $`a_{0h}`$ | 不看 covariates，直接算：control 每段 $`\lambda_k\sim\text{Gamma}(a+\sum_h a_0 r_{hk}+r_{Ck},\ b+\sum_h a_0 E_{hk}+E_{Ck})`$ ， $`a`$ 、 $`b`$ 是 prior 的参数；treatment 每段的 hazard 自己估，不假设 PH。 $`r`$ 、 $`E`$ ：每段的 events 和 exposure |
+| Current 要什么 | Summary statistics 或 IPD | 同左 | IPD |
+| External 要什么 | Summary statistics 或 IPD；几个 study 各给 $`a_{0h}`$ 时要能分出 study | 同左 | 每段 events 和 exposure，或 IPD |
 | Covariates | 用户选；调整时两边都要 IPD 加 covariates，[regression] | 同左 | 同左；调整时 HR 是 conditional 的 |
 | 报什么 | Risk difference（在 current 全部病人上平均）；另报 prior ESS $`=\sum_h a_{0h}n_h`$ ，即打折以后算进来的 external 人数 | Mean difference；另报 prior ESS $`=\sum_h a_{0h}n_h`$ | Log HR、RMST difference、每个 arm 在 $`t^*`$ 时的 survival |
 
@@ -244,7 +245,7 @@ No borrowing 不看 covariates 时只用 current 的 IPD，historical 是什么�
 |---|---|---|---|
 | 状态 | 能跑 | 能跑 | 能跑 |
 | 类 | 不看 covariates 时：甲，只看 marginal outcome shift；调整 covariates 时：丙，先看 covariate shift，再看 residual outcome shift | 同左 | 同左 |
-| 适用的数据情况（第 2 节） | 不看 covariates 时：情况 ①、②、④、⑤；调整 covariates 时：情况 ① | 不看 covariates 时：情况 ①、②、④、⑤；调整 covariates 时：情况 ① | 不看 covariates 时：情况 ①、②、④、⑤；调整 covariates 时：情况 ① |
+| 适用的数据情况（第 2 节） | 不看 covariates 时：情况 ①–⑨；调整 covariates 时：情况 ① | 不看 covariates 时：情况 ①–⑨；调整 covariates 时：情况 ① | 不看 covariates 时：情况 ①–⑥；调整 covariates 时：情况 ① |
 | 用什么算 | hdbayes 0.2.0 `glm.npp`（logistic），要 CmdStan | hdbayes 0.2.0 `lm.npp`（normal linear model），要 CmdStan | hdbayes 0.2.0 `pwe.npp`，要 CmdStan |
 | 代码 | [35_engine_power_prior_hdbayes.R](https://github.com/SteveGaoQX/borrowing-dashboard/blob/main/engines/R/35_engine_power_prior_hdbayes.R) | [35_engine_power_prior_hdbayes.R](https://github.com/SteveGaoQX/borrowing-dashboard/blob/main/engines/R/35_engine_power_prior_hdbayes.R) | [35_engine_power_prior_survival.R](https://github.com/SteveGaoQX/borrowing-dashboard/blob/main/engines/R/35_engine_power_prior_survival.R) |
 | Model | 每个病人一行： $`y_i\sim\text{Bernoulli}(p_i)`$ ， $`\mathrm{logit}\,p_i=\alpha+\gamma z_i+x_i^\top\beta`$ 。Posterior $`\propto L_{\text{cur}}(\alpha,\gamma,\beta)\,\pi_0(\alpha,\gamma,\beta)\prod_h\Big[\dfrac{L_h(\alpha,\beta)^{a_{0h}}}{C_h(a_{0h})}\,\text{Beta}(a_{0h};a,b)\Big]`$ ， $`C_h(a_0)=\int L_h^{a_0}\pi_0`$ 。每个 study 一个 $`a_{0h}`$ ，各有一个 Beta prior 和自己的 $`C_h`$ （几个 $`a_{0h}`$ 的 posterior 不独立）。几个 study 时是分开归一化的（hdbayes 的做法），所以 $`a_{0h}`$ 实际的 prior 不再正好是写的那个 Beta。External 病人都是 control（ $`z_i=0`$ ），和 current 共用 $`\alpha`$ 、 $`\beta`$ | 每个病人一行： $`y_i\sim N(\alpha+\gamma z_i+x_i^\top\beta,\ \sigma^2)`$ ，current 和 external 所有人共用一个 $`\sigma^2`$ ，一起估。Posterior $`\propto L_{\text{cur}}\,\pi_0\prod_h\big[L_h^{a_{0h}}/C_h(a_{0h})\times\text{Beta}(a_{0h};a,b)\big]`$ ，每个 study 一个 $`a_{0h}`$ 。External 病人都是 control，和 current 共用 $`\alpha`$ 、 $`\beta`$ 、 $`\sigma^2`$ | 时间按上传数据里的切点 $`0=b_0\lt \dots\lt b_K`$ 分段， $`b_K`$ 以后算 censored；第 $`k`$ 段 $`h_i(t)=\lambda_k\exp(\gamma z_i+x_i^\top\beta)`$ （PH）；censoring 和 outcome 独立。所有 external 合成一份，共用一个 $`a_0`$ ：posterior $`\propto L_{\text{cur}}\,\pi_0\,L_{\text{ext}}^{a_0}/C(a_0)\times\text{Beta}(a_0;a,b)`$ 。External 病人都是 control，和 current 共用 $`\lambda_k`$ 、 $`\beta`$ ；只有 current 有 treatment，external 通过共用的 $`\lambda_k`$ 、 $`\beta`$ 间接影响 $`\gamma`$ |
@@ -253,8 +254,9 @@ No borrowing 不看 covariates 时只用 current 的 IPD，historical 是什么�
 | Prior（默认） | $`\pi_0`$ ： $`\alpha\sim N(0,1.8^2)`$ ，在 control rate 上接近 Beta(1,1)； $`\gamma\sim N(0,10^2)`$ ； $`\beta\sim N(0,10^2)`$ | $`\pi_0`$ ： $`\sigma_{\text{ref}}`$ 是 current control 的样本 SD； $`\sigma^2/\sigma_{\text{ref}}^2\sim`$ inverse-gamma(2.1, 1.1)；给定 $`\sigma^2`$ 时 $`\alpha\sim N(0,(100\sigma)^2)`$ ， $`\gamma`$ 、 $`\beta\sim N(0,(10\sigma)^2)`$ | $`\pi_0`$ ：每段 $`\lambda_k\sim`$ half-normal(0, 10)； $`\gamma\sim N(0,10^2)`$ ； $`\beta\sim N(0,10^2)`$ |
 | 符号 | $`z_i`$ ：treatment 是 1，control 是 0。 $`x_i`$ ：covariates，在用到的全部记录上减平均、除以 SD，所以 $`\alpha`$ 是 covariates 取平均值时 control 的 log odds， $`\beta`$ 的 prior 按每个 SD 算；不看 covariates 时没有 $`x_i^\top\beta`$ 。 $`L_{\text{cur}}`$ 、 $`L_h`$ ：current、第 $`h`$ 个 external study 的 likelihood； $`\pi_0`$ ：上面那行的初始 prior； $`C_h(a_0)`$ ：第 $`h`$ 个 study 的 power prior 的归一化常数 | $`z_i`$ 、 $`x_i`$ 、 $`L`$ 、 $`\pi_0`$ 、 $`C_h`$ 的意思和 binary 一样； $`\alpha`$ 是 covariates 取平均值时 control 的 mean； $`\gamma`$ 是 mean difference | $`\lambda_k`$ ：control 第 $`k`$ 段的 baseline hazard； $`\gamma`$ ：log HR； $`x_i`$ ：covariates； $`L_{\text{ext}}`$ ：所有 external 病人合起来的 likelihood； $`C(a_0)`$ ：它的 power prior 的归一化常数 |
 | 结果怎么算 | 每个 posterior draw 上，把 current 每个病人的 $`z`$ 分别设成 1 和 0 算 $`p`$ ，在 current 全部病人上平均，得到 $`p_T`$ 、 $`p_C`$ 和 risk difference； $`a_0`$ 不固定，结果已经对它的 posterior 积分 | Mean difference 就是 $`\gamma`$ ；control、treatment 的 mean 在 current 全部病人上平均；结果已经对 $`a_0`$ 积分 | Log HR 就是 $`\gamma`$ （调整时是 conditional 的）； $`t^*`$ 时的 survival 和 RMST 用同一组 draws 算，调整时在 current 全部病人上平均；都已经对 $`a_0`$ 积分 |
-| Current 要什么 | IPD | 同左 | 同左 |
-| External 要什么 | IPD；几个 study 时要有 study 列 | 同左 | IPD |
+| 只有 summary statistics 时 | 不看 covariates，直接算：给定 $`a_0`$ ， $`p_C`$ 的 posterior 是 Beta，和 fixed power prior 的公式一样；再按 $`a_0`$ 的 posterior 加权平均（数值积分）。几个 study 加起来，共用一个 $`a_0`$ | 不看 covariates，直接算：每个 arm、每个 study 的 SD 当成已知，给定 $`a_0`$ 时 control mean 的 posterior 是 normal；再按 $`a_0`$ 的 posterior 加权平均（数值积分）。几个 study 按 precision 合并，共用一个 $`a_0`$ | 不看 covariates，直接算：给定 $`a_0`$ ，control 每段 hazard 的 posterior 是 Gamma；再按 $`a_0`$ 的 posterior 加权平均（数值积分）。几个 study 共用一个 $`a_0`$ ；treatment 每段的 hazard 自己估，不假设 PH |
+| Current 要什么 | Summary statistics 或 IPD | 同左 | IPD |
+| External 要什么 | Summary statistics 或 IPD；几个 study 时 IPD 要有 study 列 | 同左 | 每段 events 和 exposure，或 IPD |
 | Covariates | 用户选；调整时两边都要 IPD 加 covariates，[regression] | 同左 | 用户选；调整时 current 和每个 external study 都要 IPD 加 covariates，HR 是 conditional 的 |
 | 报什么 | Risk difference（在 current 全部病人上平均）；每个 study 的 $`a_{0h}`$ 的 posterior（mean 和 median）；prior ESS $`=\sum_h E[a_{0h}]\,n_h`$ | Mean difference；每个 study 的 $`a_{0h}`$ 的 posterior；prior ESS $`=\sum_h E[a_{0h}]\,n_h`$ | Log HR、RMST difference、每个 arm 在 $`t^*`$ 时的 survival； $`a_0`$ 的 posterior |
 
@@ -391,7 +393,7 @@ Current control 的参数以 historical 的为中心，允许差多少由一个 
 |---|---|---|---|
 | 状态 | 能跑 | 能跑 | 能跑 |
 | 类 | 不看 covariates 时：甲，只看 marginal outcome shift；调整 covariates 时：丙，先看 covariate shift，再看 residual outcome shift | 同左 | 甲，只看 marginal outcome shift |
-| 适用的数据情况（第 2 节） | 不看 covariates 时：情况 ①、②、④、⑤；调整 covariates 时：情况 ① | 不看 covariates 时：情况 ①、②、④、⑤；调整 covariates 时：情况 ① | 情况 ①、②、④、⑤ |
+| 适用的数据情况（第 2 节） | 不看 covariates 时：情况 ①–⑨；调整 covariates 时：情况 ① | 不看 covariates 时：情况 ①–⑨；调整 covariates 时：情况 ① | 情况 ①–⑥ |
 | 用什么算 | psborrow2 0.0.5.1 的 hierarchical commensurate prior（logistic），要 CmdStan | psborrow2 0.0.5.1 的 hierarchical commensurate prior（normal），要 CmdStan | psborrow2 0.0.5.1 的 piecewise exponential commensurate model，要 CmdStan |
 | 代码 | [19_engine_commensurate.R](https://github.com/SteveGaoQX/borrowing-dashboard/blob/main/engines/R/19_engine_commensurate.R) | [19_engine_commensurate.R](https://github.com/SteveGaoQX/borrowing-dashboard/blob/main/engines/R/19_engine_commensurate.R) | [31_engine_commensurate_survival.R](https://github.com/SteveGaoQX/borrowing-dashboard/blob/main/engines/R/31_engine_commensurate_survival.R) |
 | Model | 每个病人一行： $`y_i\sim\text{Bernoulli}(p_i)`$ ， $`\mathrm{logit}\,p_i=\alpha_{e(i)}+\gamma z_i+x_i^\top\beta`$ ； $`\alpha_{\text{cur}}\sim N(\alpha_{\text{ext}},1/\tau)`$ 。Covariates 的斜率 $`\beta`$ 两边共用；只有 current 有 treatment， $`\gamma`$ 不借；几个 historical study 合成一个 external | 每个病人一行： $`y_i\sim N(\alpha_{e(i)}+\gamma z_i+x_i^\top\beta,\ \sigma^2)`$ ，所有人共用一个 $`\sigma`$ ，一起估； $`\alpha_{\text{cur}}\sim N(\alpha_{\text{ext}},1/\tau)`$ 。 $`\beta`$ 两边共用， $`\gamma`$ 不借；几个 historical study 合成一个 external。实际在 $`y/\sigma_{\text{ref}}`$ 上拟合，结果换回原单位 | 时间按上传数据里的切点分段，最后一个切点以后算 censored。External（几个 study 合成一个）每段 log hazard $`\theta_{Hk}`$ ；current control 每段 $`\theta_{Ck}\sim N(\theta_{Hk},1/\tau)`$ ，所有段共用一个 $`\tau`$ ，相邻段不平滑。Treatment：每段 hazard = current control hazard × $`e^{\gamma}`$ （PH）， $`\gamma`$ 不借 |
@@ -399,9 +401,10 @@ Current control 的参数以 historical 的为中心，允许差多少由一个 
 | Prior（默认） | $`\alpha_{\text{ext}}\sim N(0,10^2)`$ ； $`\gamma\sim N(0,10^2)`$ ；每个 covariate 的斜率 $`N(0,10^2)`$ （按 covariate 的每个 SD 算） | $`\sigma_{\text{ref}}`$ 是 current control 的样本 SD： $`\alpha_{\text{ext}}\sim N(0,(100\sigma_{\text{ref}})^2)`$ ； $`\gamma\sim N(0,(100\sigma_{\text{ref}})^2)`$ ；每个 covariate 的斜率 $`N(0,(100\sigma_{\text{ref}})^2)`$ （按 covariate 的每个 SD 算）； $`\sigma`$ 的 prior 是限在正数的 Cauchy（中心 $`\sigma_{\text{ref}}`$ ，scale $`5\sigma_{\text{ref}}`$ ） | 每段 $`\theta_{Hk}\sim N(0,10^2)`$ ； $`\gamma\sim N(0,10^2)`$ |
 | 符号 | $`e(i)`$ ：病人 $`i`$ 来自 current 还是 external； $`z_i`$ ：treatment 是 1，control 是 0； $`x_i`$ ：covariates； $`\tau`$ 越大两边越像、借得越多 | $`e(i)`$ 、 $`z_i`$ 、 $`x_i`$ 、 $`\tau`$ 的意思和 binary 一样； $`\sigma`$ ：所有病人共用的 SD | $`\theta_{Ck},\theta_{Hk}`$ ：current control、external 第 $`k`$ 段的 log hazard； $`\gamma`$ ：log HR |
 | 结果怎么算 | 每个 posterior draw 上，把 current 每个病人的 $`z`$ 分别设成 1 和 0 算 $`p`$ ，在 current 全部病人上平均，得到 $`p_T`$ 、 $`p_C`$ 和 risk difference。不看 covariates 时就是 $`\mathrm{logit}^{-1}(\alpha_{\text{cur}}+\gamma)-\mathrm{logit}^{-1}(\alpha_{\text{cur}})`$ | Mean difference 就是 $`\gamma`$ | Log HR 就是 $`\gamma`$ ；RMST 和 $`t^*`$ 时的 survival 用同一次 fit 的 draws 算 |
-| Current 要什么 | IPD | 同左 | IPD |
-| External 要什么 | IPD | 同左 | IPD；时间至少分两段；最后一段所有组都没人时停下 |
-| Covariates | 用户选；用的话两边都要 covariates，[regression] | 同左 | 不用 |
+| 只有 summary statistics 时 | 不看 covariates：model 一样，likelihood 直接写成 $`y\sim\text{Bin}(n,p)`$ ，用我们自己写的 Stan 程序抽样，不用 psborrow2 | 不看 covariates：每个 arm 的 SD 当成已知，给定 $`\tau`$ 时都是 normal，对 $`\tau`$ 做数值积分，不用 psborrow2 | Model 一样，likelihood 直接用每段的 events 和 exposure，用我们自己写的 Stan 程序抽样，不用 psborrow2 |
+| Current 要什么 | Summary statistics 或 IPD | 同左 | IPD（程序算成每个 arm 每段的 events 和 exposure） |
+| External 要什么 | Summary statistics 或 IPD | 同左 | 每段 events 和 exposure，或 IPD；至少两段；最后一段所有组都没人时停下 |
+| Covariates | 用户选；用的话两边都要 IPD，[regression]；只有 summary 时不看 covariates | 同左 | 不用 |
 | 报什么 | Risk difference（在 current 全部病人上平均）；另报 $`\tau`$ 的 posterior median 和 $`\alpha_{\text{cur}}-\alpha_{\text{ext}}`$ ；不报 prior ESS（原文和 package 都没有） | Mean difference（ $`\gamma`$ ）；另报 $`\tau`$ 的 posterior median 和 $`\alpha_{\text{cur}}-\alpha_{\text{ext}}`$ ；不报 prior ESS | Log HR、RMST difference、每个 arm 在 $`t^*`$ 时的 survival；另报 $`\tau`$ 的 posterior median；不报 prior ESS |
 
 ### 4.10 EB power prior
@@ -794,8 +797,8 @@ Morikawa, Komukai & Hattori (2026) 的方法。论文里两个版本的缩写是
 | 方法或功能 | 差哪一步 |
 |---|---|
 | PIP（binary、continuous） | 在 PR 3，合并前要改：continuous 的 weak 部分、几个 study 用 MAP、 $`\psi`$ 网格 0.01 |
-| Survival 的情况 ③、⑥（historical 只有每段的 events 和 exposure） | EXNEX、SAM、Discount prior 能跑；Studio 的上传页现在 survival 只收每个病人一行，还要加上传入口 |
-| 只有 summary statistics 时，No borrowing、Full pooling、Fixed power prior、NPP、Commensurate 不能用 | 程序现在会先把 summary statistics 还原成每个病人一行再跑，要改掉 |
+| Survival 的情况 ③、⑥（historical 只有每段的 events 和 exposure） | 方法能跑；Studio 的上传页现在 survival 只收每个病人一行，还要加上传入口 |
+| 只有 summary statistics 时，No borrowing、Full pooling、Fixed power prior、NPP、Commensurate 直接算 | 直接算的程序已经有了，现在只用来测试；默认还是先把 summary 还原成每个病人一行再跑，要改成直接算 |
 | No borrowing 在情况 ②、③ 调整 covariates | 只用 current 的 covariates 就够，但现在的程序要求 external 也有；要改代码 |
 | 情况 ⑩ 用 Table 1 的方法（BASIS、Entropy balancing、CARB） | 做不做还没定；要做的话，要加代码和填 Table 1 的上传入口 |
 
