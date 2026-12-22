@@ -120,7 +120,13 @@ Table 1 是论文里 covariates 的 summary，比如平均年龄、男女比例�
   - 两边都只有 summary statistics（情况 ⑨）也能算。比如 continuous：current control 40 人，mean 5.0，SD 2；historical 100 人，mean 5.4，SD 2。Mean 的 standard error 是 $`\text{SD}/\sqrt n`$ ，分别是 0.32 和 0.20，知道 mean 和 standard error 就能决定怎么合并。
 - **Survival 的 current 必须有 IPD**，所以只用到情况 ①–⑥ 和 ⑩。Historical 只有 summary statistics 时（情况 ③、⑥），能不能用看方法：piecewise exponential 的方法可以，直接用每段的 events 和 exposure 算，但 Studio 的上传页还不能收这种数据（第 6 节）；Tan two-step 和 Elastic prior 不行，因为要每个人的随访时间。
 - **情况 ⑦–⑨ 不常见**：current 是用户自己的 trial，一般有 IPD。
-- **不从 summary statistics 还原 IPD。** 比如只知道 10 个人里 3 个有 event，不能造出 3 行 1、7 行 0 再去跑。必须要 IPD 的方法，只有 summary statistics 时就不能用。
+- **为什么 No borrowing、Full pooling、Fixed power prior、NPP、Commensurate 不看 covariates 时不用 IPD**：把每个病人的 likelihood 乘起来，剩下的只有 summary statistics。以取 $`a_0`$ 次方的 historical 为例：
+  - Binary（ $`n`$ 个人， $`y`$ 个 events）： $`\prod_i\big[p^{y_i}(1-p)^{1-y_i}\big]^{a_0}=p^{a_0y}(1-p)^{a_0(n-y)}`$ ，只用到 $`n`$ 和 $`y`$ 。
+  - Continuous（normal model）： $`\prod_i\big[N(y_i\mid\mu,\sigma^2)\big]^{a_0}\propto\Big[\sigma^{-n}\exp\Big(-\dfrac{(n-1)s^2+n(\bar y-\mu)^2}{2\sigma^2}\Big)\Big]^{a_0}`$ ，只用到 $`n`$ 、mean $`\bar y`$ 和 SD $`s`$ 。
+  - Survival（每段时间内 hazard 不变）： $`\prod_k\lambda_k^{a_0r_k}e^{-a_0\lambda_kE_k}`$ ，只用到每段的 events $`r_k`$ 和 exposure $`E_k`$ 。
+  - NPP 的归一化常数 $`C(a_0)`$ 是上面这些式子乘 prior 再积分，所以也只用到这些数。Commensurate 的 likelihood 是上面 $`a_0=1`$ 的样子。
+  - 看 covariates 时不行：每个病人的 $`p_i`$ 、mean 或 hazard 都不一样，乘起来合不成总数，所以一定要 IPD。
+- **不把 summary statistics 当成 IPD 用。** 每个病人真实的数据是还原不出来的。必须要 IPD 的方法，只有 summary statistics 时就不能用。程序现在怎么处理 summary statistics，见第 6 节。
 - **不考虑"outcome 只有 summary statistics、covariates 却是每个病人一行"**：outcome 和 covariates 没法逐个病人对上，用不了要 IPD 的方法。
 - **情况 ⑩**：能用上 Table 1 的方法有 BASIS（survival）、Entropy balancing 和 CARB（binary、continuous），见 4.23–4.25。不用 Table 1 的方法，按情况 ③ 选。
 
@@ -823,7 +829,7 @@ Morikawa, Komukai & Hattori (2026) 的方法。论文里两个版本的缩写是
 | PIP（binary、continuous） | 在 PR 3，合并前要改：continuous 的 weak 部分、几个 study 用 MAP、 $`\psi`$ 网格 0.01 |
 | Binary、continuous 一边是 IPD、一边是 summary statistics（情况 ③、⑥、⑦、⑧） | 上传的一张表只能全是每个病人一行，或者全是每组一行，不能混。现在要用户先把有 IPD 的那边算成 n、events 或 n、mean、SD，两边都按 summary statistics 上传 |
 | Survival 的情况 ③、⑥（historical 只有每段的 events 和 exposure） | 方法能跑；Studio 的上传页现在 survival 只收每个病人一行，还要加上传入口 |
-| 只有 summary statistics 时，No borrowing、Full pooling、Fixed power prior、NPP、Commensurate 直接算 | 直接算的程序已经有了，现在只用来测试；默认还是先把 summary 还原成每个病人一行再跑，要改成直接算 |
+| 只有 summary statistics 时，No borrowing、Full pooling、Fixed power prior、NPP、Commensurate 直接算 | 程序现在的做法：hdbayes 和 psborrow2 只收每个病人一行的数据，所以程序先按 summary statistics 排出这些行再跑，比如 45/100 排成 45 行 1、55 行 0。这些行不是真实的病人，只是为了让 package 能读。不看 covariates 时，第 2 节的公式说明这样得到的 likelihood 和直接用 summary statistics 完全一样，所以这一步不会改变结果。要改成：不排这些行，直接用 summary statistics 算 |
 | No borrowing 在情况 ②、③ 调整 covariates | 只用 current 的 covariates 就够，但现在的程序要求 external 也有；要改代码 |
 | 情况 ⑩ 用 Table 1 的方法（BASIS、Entropy balancing、CARB） | 做不做还没定；要做的话，要加代码和填 Table 1 的上传入口 |
 
