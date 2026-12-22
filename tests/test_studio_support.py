@@ -1285,7 +1285,7 @@ def test_setting_lines_in_words_with_real_defaults():
     lines = {e["method_id"]: S.setting_lines(e["method_id"], e["rows"], ds, plan, tag) for e in parameter_guide(plan, ds, R)}
     assert "informative prior: pooled external controls, Beta(1 + Σx, 1 + Σ(n − x)) = Beta(124, 178)" in lines["SAM"]
     assert "prior odds of no conflict = 1 (default)" in lines["SAM"]
-    assert lines["TEST_THEN_POOL"] == ["test at α = 0.05 (default)", "chi-square test (default)"]
+    assert lines["TEST_THEN_POOL"] == ["test at α = 0.05 (default)", "Fisher's exact test (default)"]
     assert all(lines.get(m, []) == [] for m in ("NO_BORROW", "FULL_POOL"))
     flat = " ".join(x for v in lines.values() for x in v)
     assert "not set" not in flat and "engine default" not in flat and "pooled_beta" not in flat and "chisq" not in flat
