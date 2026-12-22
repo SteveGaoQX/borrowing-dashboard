@@ -52,7 +52,7 @@ External control 和 current control 的 outcome 不一样，可能有两个来�
 
 **Reference methods**：No borrowing（完全不借）、Full pooling（全部借进来）、Fixed power prior（按用户填的 $`a_0`$ 打折借）。它们是同一个 model， $`a_0`$ 分别是 0、1 和用户填的数。它们借多少是事先定死的，看了数据也不会变，所以不属于甲、乙、丙、丁。它们都可以带 covariates（放进 regression 调整 covariate shift），带不带都是 reference method。它们用来和别的方法比：用户选了 SAM，可以用同一份数据再跑 No borrowing 和 Full pooling，看 SAM 的结果更靠近哪一个。Binary、continuous、survival 都有（4.1、4.2）。
 
-Robust MAP 不是 reference method：用户填的只是一开始的权重，看到 current control 的 outcome 以后，权重会自己变，两边差得多就借得少。
+Robust MAP 不是 reference method。用户填的是 prior weight，这个数是定死的；但真正借多少看 posterior weight，它由 prior weight 和 current control 的 outcome 一起算出来，两边差得多就小。例：historical 45/100，prior weight 都填 0.8，current control 是 18/40 时 posterior weight 是 0.95，是 6/40 时只有 0.05。Fixed power prior 没有这一步， $`a_0`$ 填 0.5，算完还是 0.5。
 
 ## 2. 数据情况
 
