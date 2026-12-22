@@ -68,19 +68,41 @@ Current 和 historical（就是 external control）各是哪种数据，决定�
 
 Table 1 是论文里 covariates 的 summary，比如平均年龄、男女比例。⑩ 比 ③ 多了 Table 1，所以有方法可以用上 covariates（4.23–4.25）。
 
-**每一格有哪些方法**（reference methods 不算在内）：
+**每一格有哪些方法**，三种 endpoint 各一张表。Reference methods 不算在内。
+
+**Binary**
 
 | | Historical：IPD + covariates | Historical：IPD，没有 covariates | Historical：只有 summary statistics | Historical：summary statistics + Table 1 |
 |---|---|---|---|---|
-| **Current：IPD + covariates** | ① 甲 12 个<br>乙 3 个：PSCL、PS power prior、PS-stratified KM<br>丙 8 个：NPP、Commensurate、Robust MAP（这三个带 covariates）、LEAP、PS-SAM、PS commensurate、srEC、Case-weighted power prior | ② 甲 12 个 | ③ 甲 11 个 | ⑩ 甲 11 个<br>丙 2 个：BASIS、Entropy balancing<br>丁 1 个：CARB |
-| **Current：IPD，没有 covariates** | ④ 甲 12 个 | ⑤ 甲 12 个 | ⑥ 甲 11 个 | — |
+| **Current：IPD + covariates** | ① 甲 9 个<br>乙 2 个：PSCL、PS power prior<br>丙 6 个：NPP、Commensurate、Robust MAP（这三个带 covariates）、LEAP、PS-SAM、PS commensurate | ② 甲 9 个 | ③ 甲 9 个 | ⑩ 甲 9 个<br>丙 1 个：Entropy balancing<br>丁 1 个：CARB |
+| **Current：IPD，没有 covariates** | ④ 甲 9 个 | ⑤ 甲 9 个 | ⑥ 甲 9 个 | — |
+| **Current：只有 summary statistics** | ⑦ 甲 9 个 | ⑧ 甲 9 个 | ⑨ 甲 9 个 | — |
+
+甲的 9 个：NPP、Commensurate、Robust MAP（这三个不带 covariates）、SAM、Discount prior、Test-then-pool、Elastic prior、EB-rMAP、PIP。每一格都是这 9 个。
+
+**Continuous**
+
+| | Historical：IPD + covariates | Historical：IPD，没有 covariates | Historical：只有 summary statistics | Historical：summary statistics + Table 1 |
+|---|---|---|---|---|
+| **Current：IPD + covariates** | ① 甲 10 个<br>乙 2 个：PSCL、PS power prior<br>丙 7 个：NPP、Commensurate、Robust MAP（这三个带 covariates）、LEAP、PS-SAM、srEC、Case-weighted power prior | ② 甲 10 个 | ③ 甲 10 个 | ⑩ 甲 10 个<br>丙 1 个：Entropy balancing<br>丁 1 个：CARB |
+| **Current：IPD，没有 covariates** | ④ 甲 10 个 | ⑤ 甲 10 个 | ⑥ 甲 10 个 | — |
 | **Current：只有 summary statistics** | ⑦ 甲 10 个 | ⑧ 甲 10 个 | ⑨ 甲 10 个 | — |
 
-- **甲的 12 个**：NPP、Commensurate、Robust MAP（这三个不带 covariates）、SAM、Discount prior、Test-then-pool、Elastic prior、EB power prior、EB-rMAP、PIP、EXNEX、Tan two-step。
-- **11 个的格**：少 Tan two-step。我们两步都用 Cox，Cox 要知道每个病人什么时候出 event，所以两边都要 IPD。
-- **10 个的格**：再少 EXNEX，它只做 survival，而 survival 的 current 必须有 IPD。
+甲的 10 个：binary 的 9 个，再加 EB power prior。每一格都是这 10 个。
 
-这里三种 endpoint 合在一起数；每个方法能做哪种 endpoint，见 3.2。
+**为什么 binary、continuous 的 current 只有 summary statistics 也能用甲**：甲只比两边 control 总体的 outcome，不看单个病人。Binary 比的是 rate，知道 n 和 events 就够；continuous 比的是 mean，知道 n、mean、SD 就够。乙、丙要逐个病人看 covariates，所以 current 必须有 IPD。
+
+**Survival**
+
+| | Historical：IPD + covariates | Historical：IPD，没有 covariates | Historical：只有 summary statistics | Historical：summary statistics + Table 1 |
+|---|---|---|---|---|
+| **Current：IPD + covariates** | ① 甲 7 个<br>乙 1 个：PS-stratified KM<br>丙 4 个：NPP（带 covariates）、PS commensurate、srEC、Case-weighted power prior | ② 甲 7 个 | ③ 甲 5 个 | ⑩ 甲 5 个<br>丙 1 个：BASIS |
+| **Current：IPD，没有 covariates** | ④ 甲 7 个 | ⑤ 甲 7 个 | ⑥ 甲 5 个 | — |
+| **Current：只有 summary statistics** | ⑦ 不能用 | ⑧ 不能用 | ⑨ 不能用 | — |
+
+- **甲的 7 个**：EXNEX、NPP、Commensurate（这两个不带 covariates）、SAM、Discount prior、Tan two-step、Elastic prior。
+- **5 个的格**：historical 只有每段的 events 和 exposure，少了 Tan two-step 和 Elastic prior。这两个要知道每个病人什么时候出 event，所以两边都要 IPD。
+- **⑦⑧⑨ 不能用**：survival 的 current 必须有 IPD。
 
 **每种数据具体是什么：**
 
@@ -799,6 +821,7 @@ Morikawa, Komukai & Hattori (2026) 的方法。论文里两个版本的缩写是
 | 方法或功能 | 差哪一步 |
 |---|---|
 | PIP（binary、continuous） | 在 PR 3，合并前要改：continuous 的 weak 部分、几个 study 用 MAP、 $`\psi`$ 网格 0.01 |
+| Binary、continuous 一边是 IPD、一边是 summary statistics（情况 ③、⑥、⑦、⑧） | 上传的一张表只能全是每个病人一行，或者全是每组一行，不能混。现在要用户先把有 IPD 的那边算成 n、events 或 n、mean、SD，两边都按 summary statistics 上传 |
 | Survival 的情况 ③、⑥（historical 只有每段的 events 和 exposure） | 方法能跑；Studio 的上传页现在 survival 只收每个病人一行，还要加上传入口 |
 | 只有 summary statistics 时，No borrowing、Full pooling、Fixed power prior、NPP、Commensurate 直接算 | 直接算的程序已经有了，现在只用来测试；默认还是先把 summary 还原成每个病人一行再跑，要改成直接算 |
 | No borrowing 在情况 ②、③ 调整 covariates | 只用 current 的 covariates 就够，但现在的程序要求 external 也有；要改代码 |
