@@ -684,12 +684,13 @@ PSCL_SCENARIOS: dict[str, ParticipantScenario] = {
 # Demonstration examples (examples/datasets/demo3_*, demo4_*; scripts/make_examples.py): each shows one thing on the
 # results page. They are not part of PSCL_SCENARIOS, which the tests and the OC simulator iterate over.
 #   external_better: the external controls respond better than any covariate explains (drift +0.7 on the logit scale) and
-#     the treatment effect is real: pooling hides the effect; the methods that read the conflict (SAM, PS-SAM,
+#     the treatment effect is real: full pooling and NPP, adjusted for the covariates, still reject but shrink the
+#     effect; the methods that read the conflict (SAM, PS-SAM,
 #     test-then-pool) stay out and keep it. No method does better than no borrowing here.
 #   covariates_explain: the external controls respond better only because their covariates differ (strongly prognostic
-#     covariates shifted 0.4 SD, outcome model shared). Unadjusted, SAM and test-then-pool read the raw gap as a conflict
-#     and stay out, NPP and full pooling are pulled towards the higher raw rate; the propensity-score methods adjust,
-#     borrow and gain the precision the small control arm lacks. The effect (+0.135) is sized so that the expected data
+#     covariates shifted 0.4 SD, outcome model shared). SAM and test-then-pool do not adjust: they read the raw gap as a
+#     conflict, stay out and do not reject. No borrowing, full pooling and NPP adjust by regression, PSCL and PS-SAM by
+#     the propensity score, and all of them reject; PSCL's strata leave x4 over the 0.1 balance limit. The effect (+0.135) is sized so that the expected data
 #     show this: z about 1.7 without borrowing, above 2 with the adjusted external controls.
 DEMO_SCENARIOS: dict[str, ParticipantScenario] = {
     "external_better": ParticipantScenario(n_external=150, ext_shift=0.3, outcome_drift=0.7, gamma=0.9),

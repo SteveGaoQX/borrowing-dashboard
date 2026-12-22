@@ -39,7 +39,8 @@ print("wrote", sorted(p.name for p in out.glob("*.json")))
 # expected values (for demo 4 also with the adjusted control estimates close to the true control rate); a demo shows a
 # pattern, not how often it occurs. tests/test_demo_examples.py runs the engines and checks each point.
 #   demo 1  borrowing helps: external controls agree, the effect is real, the current control arm is small
-#   demo 2  external controls worse and no true effect: full pooling rejects (a false positive), the dynamic methods do not
+#   demo 2  external controls worse and no true effect: full pooling and NPP reject (false positives; NPP
+#           gives each study its own a0 and still borrows about half), robust MAP, SAM and test-then-pool do not
 HIST3 = [{"study_id": "H1", "n": 100}, {"study_id": "H2", "n": 80}, {"study_id": "H3", "n": 120}]
 demo1 = make_dataset("demo1_borrowing_helps", seed=3804, p_treatment=0.50, p_control=0.30, n_treatment=60, n_control=30,
                      historical=[dict(h, p=0.30) for h in HIST3],
@@ -53,9 +54,12 @@ for d in (demo1, demo2):
 # Participant-level scenarios for the PSCL covariate route (truth by quadrature; see dynborrow.sim.participants)
 from dynborrow.sim.participants import DEMO_SCENARIOS, PSCL_SCENARIOS, make_participant_dataset
 
-#   demo 3  external controls better than any covariate explains, real effect: full pooling hides it; SAM, PS-SAM and
-#           test-then-pool stay out and keep it (PSCL borrows its fixed amount and its effect shrinks)
-#   demo 4  the external controls differ only through their covariates: the propensity-score methods adjust and borrow
+#   demo 3  external controls better than any covariate explains, real effect: full pooling and NPP adjust for the
+#           covariates and still reject, but their effect shrinks; SAM, PS-SAM and test-then-pool stay out and keep it
+#           (PSCL borrows its fixed amount and its effect shrinks)
+#   demo 4  the external controls differ only through their covariates: the methods that adjust for them (no borrowing,
+#           full pooling, NPP, PSCL, PS-SAM) reject; SAM and test-then-pool read the raw gap as a conflict and do not.
+#           PSCL's strata leave one covariate over the 0.1 balance limit, so the results page puts a caveat on it
 make_participant_dataset("demo3_external_better", seed=1312, sc=DEMO_SCENARIOS["external_better"], out_dir=out, scenario="external_better",
                          title="Demo 3: external controls better")
 make_participant_dataset("demo4_covariates_explain", seed=887, sc=DEMO_SCENARIOS["covariates_explain"], out_dir=out, scenario="covariates_explain",
