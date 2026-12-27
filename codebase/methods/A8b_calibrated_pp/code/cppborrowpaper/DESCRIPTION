@@ -1,0 +1,18 @@
+Package: cppborrowpaper
+Type: Package
+Title: Auditable Calibrated Power Prior Paper Reproduction
+Version: 0.6.2
+Authors@R: person("Project", "Contributors", role = c("aut", "cre"), email = "maintainer@example.org")
+Description: Research reproduction tools for the calibrated power prior of
+    Pan, Yuan and Xia (2017) <doi:10.1111/rssc.12204>. Provides scaled
+    Kolmogorov-Smirnov discrepancies, simulation calibration, conjugate binary
+    and normal posteriors, deterministic biosimilarity probabilities and
+    group sequential operating characteristics. Distinguishes published
+    printed formulas from optional model-derived formulas and records paper
+    ambiguities. The default normal posterior follows the stated likelihood and
+    prior; literal printed expressions remain available for reproduction audits.
+License: GPL-3
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports: stats, utils
+NeedsCompilation: no

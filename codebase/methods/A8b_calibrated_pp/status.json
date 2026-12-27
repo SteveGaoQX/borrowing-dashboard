@@ -17,50 +17,64 @@
       "note": "Steve 告知；终点和分支等她开 PR 时补"
     }
   ],
-  "codebase_links": [],
-  "chosen": null,
-  "chosen_reason": "没有可选的实现，所以本行没有选定代码。论文说软件会放在 Yuan 的 MD Anderson 代码页上，但 2026-10-19 复查时那里唯一带“calibrated”字样的是 CBHM（篮式试验的 calibrated Bayesian hierarchical model，另一种方法），CRAN 上也没有这个包。2026-10-19 在 ~/Documents/Codex 里 grep 也没有我们自己的实现，只找到两个不同的方法：A3b 的 PDCCPP（Nikolakopoulos 2018 的 prior-data-conflict calibrated power prior）和 psrwe 里协变量的 KS（Kolmogorov–Smirnov）距离。",
-  "local_status": "not saved",
-  "local_path": null,
-  "confirm_status": "not checked",
+  "codebase_links": [
+    {
+      "name": "cppborrowpaper",
+      "kind": "in-house",
+      "version": "0.6.2",
+      "url": "https://github.com/SteveGaoQX/borrowing-dashboard/tree/Jiayue-A8B/codebase/methods/A8b_calibrated_pp/code/cppborrowpaper",
+      "endpoints": [
+        "binary",
+        "continuous"
+      ],
+      "note": "Project-written implementation; model-derived normal posterior and exploratory binary mapping are documented."
+    }
+  ],
+  "chosen": "cppborrowpaper 0.6.2",
+  "chosen_reason": "本行新增按 Pan、Yuan、Xia（2017）实现的纯 R CPP，覆盖正态和二分类。采用论文缩放 KS、两点校准、BBI 及累计分析；正态后验按所述似然和先验重新推导。代码不是作者提供或认可的软件。",
+  "local_status": "saved",
+  "local_path": "codebase/methods/A8b_calibrated_pp/code/cppborrowpaper",
+  "confirm_status": "codebase confirmed",
   "confirm_evidence": {
-    "where": "mac",
-    "date": "2026-10-19",
+    "where": "Jiayue Mac (aarch64-apple-darwin23)",
+    "date": "2026-12-27",
     "command": "Rscript codebase/methods/A8b_calibrated_pp/smoke_test.R",
-    "package_version": null,
-    "summary": "没有运行任何代码，因为没有实现可跑，所以状态是 not checked（还没有可跑的代码）。2026-10-19 在这台 Mac（Steve 的 MacBook，主机名 StevedeMBP）上执行了 smoke_test.R，它只记录状态 not_run（no implementation exists），没有数值结果。"
+    "package_version": "0.6.2",
+    "summary": "纯 R 实现及四个测试脚本可运行；正态后验独立积分、二分类共轭后验、KS、校准及停止规则检查通过。这不代表论文表格已复现。"
   },
   "simulation_validation_status": "not validated",
-  "validation_evidence": "没有任何验证依据，状态是 not validated：binary 和 continuous 都是 no code（哪里都没有实现），按验证规则这是缺口，不算验证失败。将来实现的验收目标写在 runs/README.md：闭式退化检查（δ 强制为 1 时等于完全合并、δ = 0 时等于不借用，容差 1e-12），校准代数检查（解出的 (a, b) 满足两个校准方程到 1e-12），复现 Pan 2017 Table 3 的两个 binary 场景（例如一致场景 μ_T = 0.45 时 CPP 即 calibrated power prior 的 power 0.711），以及 A8 有代码之后和它的 elastic power prior（Jiang 等 2023 附录 K1，作者说与本方法相同）交叉核对（一致到 1e-10）。status.json 原来写的验收范围是“Pan 2017 Tables 1-3”，但 runs/README.md 明确说 Table 1 的 (a, b) 暂不作为硬目标（粗略重算得到 b 在 9.3 到 17.4 之间，论文是 b ≈ 6.2），Table 2（正态）只出现在待办里。2026-10-27 读 PDF 核实后定为：硬目标是 Table 3（binary）和 Table 2（正态），每张表先对 NB 行（只检验设计本身），再对冲突情形 2–5 的 CPP 行，最后对情形 1 的 CPP 行；Table 1 是正态终点校准出的 (a, b)，设定没写全，只作软核对。",
+  "validation_evidence": "Table 2 的 50 个 CPP 情景各 10000 次累计试验，概率平均/最大绝对差 4.2202/8.37 个百分点，每组样本量差 3.0326/16.536；整表尚未复现一致。Table 3 字面 gamma 校准十组均得负 b；log-risk-ratio Plan B 可算 40/50 单元，概率平均/最大差 1.189/2.89 个百分点，十个单元因 p>1 无效。两张表 200 个 CPP 参考数值逐项核对；90 个可运行情景合计 900000 次试验完整重跑与已存摘要一致。证据和独立数值检查见 runs/validation.json，重跑见 runs/run.R。",
   "metadata_status": "draft",
   "hyperparams_status": "draft",
   "endpoint_gaps": {
-    "binary": "没有代码。binary 版本写在论文附录 §2（校准时模拟 D ~ Ber(γ·μ0)，γ 用来设定当前数据和历史数据差多少），但 γ 的尺度有歧义：附录说 γ 是“比值或 odds”，而 §4.1 的模拟设 γ_c = 0、γ̄_c = 0.223，比值不可能是 0，而 0.223 = log 1.25，所以很可能是 log 比值，需要用 Table 3 场景 1 来判定。",
-    "continuous": "没有代码。continuous（正态）是论文的主要推导，写在 §2.2 的公式 (3)–(8)：缩放 KS（Kolmogorov–Smirnov）统计量、校准函数 δ = g(S; a, b)，以及用两个中位数解出 (a, b) 的闭式公式。实现 continuous 的待办包含在 binary 一栏的第 2 条里（用 §3 的设计复现 Table 2）。",
+    "binary": "已有 Bernoulli/Beta CPP 后验及累计试验代码；字面 gamma 设置得负 b，Table 3 未复现。Plan B 仅完成 40/50 单元，未获作者确认。",
+    "continuous": "已有未知方差正态 CPP 及累计试验代码；使用根据模型推导的后验，Table 2 可运行但未复现一致。",
     "survival": "不适用：Pan 2017 只定义了 continuous 和 binary，没有生存终点版本，所以 survival 不在本行范围内。",
     "count": "（第一版不做 count）论文没有定义 count 版本。"
   },
   "todos": {
     "binary": [
-      "实现 binary 的 CPP（calibrated power prior：power prior 的幂 δ 由历史和当前数据的缩放 KS 统计量经校准函数 g(S; a, b) 决定）：后验 Beta(a0 + δ·x0 + x, b0 + δ·(m − x0) + n − x)，再加校准程序（在 γ_c 和 γ̄_c 下各模拟 R 组数据，R 的取值论文没给，取 KS 统计量中位数，按公式 (7)–(8) 解 (a, b)）。做到 runs/README.md 第 1–2 条就算完成：例子 x0/m = 20/80、x/n = 13/30、Beta(1,1) 下，δ 强制为 1 时后验等于 Beta(1 + 33, 1 + 77)（完全合并），δ = 0 时等于 Beta(14, 18)（不借用），容差 1e-12；解出的 (a, b) 满足 g(S*(γ_c)) = δ_c、g(S*(γ̄_c)) = δ̄_c 到 1e-12，0/1 数据的 KS 统计量等于 |p̂0 − p̂|（和 stats::ks.test 比较）。",
-      "实现论文 §3 的生物类似药两臂组序贯设计（Bayesian 生物相似性指数 BBI，截断值 C_f、C_s，两次期中分析，CPP 用在参照组上），用它复现 Table 3（binary），同一个设计也用来复现 Table 2（正态，即 continuous）。Table 3 的期望值在 runs/README.md 第 3–4 条（例如一致场景 μ_T = 0.45 时 CPP power 0.711，冲突场景 μ0 = 0.2 时 CPP 接近不借用），每个值落在 3·√(2p(1 − p)/10,000) 以内就算完成。",
-      "判定 binary 校准里 γ 的尺度（log 比值、比值还是 odds）：几种都试，能复现 Table 3 场景 1 的那一种就是论文用的。场景 1 是一致场景（μ0 = 0.5、m = 600、γ_c = 0、γ̄_c = 0.223，10,000 次试验），μ_T = 0.4 / 0.45 / 0.5 / 0.565 / 0.625 时 CPP power 应为 0.05 / 0.711 / 0.966 / 0.718 / 0.05；判定结果写进 README 就算完成。",
-      "等 A8（elastic prior）有代码以后做交叉核对：Jiang et al. 2023 arXiv 附录 K1 说他们的 elastic power prior 就是本方法，用 A8 的代码取 T = 缩放 KS 统计量和同样的 (a, b)，在第 1 条那份 binary 数据上得到的 δ 和后验和本实现一致到 1e-10 就算完成。"
+      "解决 gamma 映射歧义后完成 Table 3 复现；不得将 Plan B 更接近论文视为作者确认。",
+      "A8 与同一缩放 KS/幂先验设置的一致性检查尚未做，保留后续核对。"
     ],
-    "continuous": [],
+    "continuous": [
+      "解释或缩小 Table 2 的模拟差异，明确校准样本量及历史数据处理约定；与论文或作者实现进一步核对。"
+    ],
     "survival": [],
-    "general": []
+    "general": [
+      "由维护者审阅正态后验修正和二分类候选解释后，再决定是否以及如何接入平台。"
+    ]
   },
-  "updated": "2026-11-10",
-  "updated_by": "Claude 登记 Jiayue 的认领（Steve 2026-11-10 告知）",
+  "updated": "2026-12-27",
+  "updated_by": "Jiayue：提交 CPP 正态及二分类实现、Table 2/3 证据和未解决的复现问题。",
   "validation_by_endpoint": {
-    "binary": "no code",
-    "continuous": "no code"
+    "binary": "not validated: 二分类后验及数值检查通过，但原文 gamma 设置校准失败；Plan B 未获作者确认且仅覆盖 40/50 单元。",
+    "continuous": "not validated: 按论文所述模型推导的后验通过独立积分检查，Table 2 全部运行，但与论文结果仍有差异。"
   },
   "validation_summary_en": {
-    "binary": "No implementation exists; the software the paper promises is not on the authors' code page or on CRAN.",
-    "continuous": "No implementation exists; the software the paper promises is not on the authors' code page or on CRAN."
+    "binary": "Posterior checks pass; literal gamma calibration fails. Exploratory log-risk-ratio runs cover 40/50 cells, with mean probability difference 1.19 percentage points.",
+    "continuous": "Model-derived posterior checks pass; all 50 Table 2 scenarios run, with mean probability difference 4.22 percentage points. Paper reproduction remains unresolved."
   },
   "own_project_summary": "",
-  "notes": "Jiayue（GitHub zjy3535）在做 calibrated power prior（CPP），Steve 2026-11-10 告知；原来列在 Prof. Xu 安排给本科生的任务里。她做哪几个终点、在哪个分支，等她开 PR 时写进“谁在做”一列。"
+  "notes": "范围为 CPP、Table 2 正态与 Table 3 二分类。正态修正依据及印刷式检查见 POSTERIOR.md；二分类 Plan B 为未确认的对数风险比解释。作者表示由学生回复，但尚未收到回复。平台采用与接入由维护者另行决定。"
 }

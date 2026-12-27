@@ -1,0 +1,11 @@
+group,table,mu0,m,sd0,trials,seed,a,b,calibration_source,invalid_df,valid_df,min_df,max_df,probability,mean_n_per_arm
+1,2,0,300,0.5,10000,27122701,6.11609595236949,17.0784136312663,earlier recalibration; supplementary same-calibration formula check,435,9565,-1.9996692659523,297.99999906934,NA,NA
+2,2,0,500,0.5,10000,27122702,4.9517957231359,19.3143683986511,earlier recalibration; supplementary same-calibration formula check,501,9499,-1.99997527959772,497.999999982855,NA,NA
+3,2,-0.5,300,0.5,10000,27122703,6.19547479476791,17.9383966091995,earlier recalibration; supplementary same-calibration formula check,9991,9,-1.99999999539727,21.8369100834787,NA,NA
+4,2,-0.5,500,0.5,10000,27122704,4.53112030826241,18.1771183311227,earlier recalibration; supplementary same-calibration formula check,9993,7,-1.99999999667051,47.966576031488,NA,NA
+5,2,-0.3,300,0.5,10000,27122705,7.50981775909308,20.5531632179584,earlier recalibration; supplementary same-calibration formula check,8971,1029,-1.99999999373618,297.999996728275,NA,NA
+6,2,-0.3,500,0.5,10000,27122706,5.2087778419413,19.2264891935188,earlier recalibration; supplementary same-calibration formula check,8914,1086,-1.99999998743464,497.998214710497,NA,NA
+7,2,0.3,300,0.5,10000,27122707,6.1954747947679,17.9383966091995,earlier recalibration; supplementary same-calibration formula check,8588,1412,-1.9999998161182,297.999916438837,NA,NA
+8,2,0.3,500,0.5,10000,27122708,4.72413737372122,19.153010116466,earlier recalibration; supplementary same-calibration formula check,8712,1288,-1.99999995359159,497.999979440236,NA,NA
+9,2,0.5,300,0.5,10000,27122709,6.7978564868462,18.9398021904689,earlier recalibration; supplementary same-calibration formula check,9995,5,-1.99999999919129,60.8947513350285,NA,NA
+10,2,0.5,500,0.5,10000,27122710,4.12408167149216,17.9197709581116,earlier recalibration; supplementary same-calibration formula check,9995,5,-1.99999999452517,47.6401364067823,NA,NA
