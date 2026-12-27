@@ -1,0 +1,103 @@
+{
+ "schema_version": "0.1",
+ "dataset_id": "demo3_external_better",
+ "title": "Demo 3: external controls better",
+ "endpoint": {
+  "type": "binary",
+  "name": "response",
+  "definition": "synthetic binary response",
+  "direction": "higher_is_better"
+ },
+ "design": {
+  "arms": 2,
+  "randomized": true
+ },
+ "current": {
+  "treatment": {
+   "n": 100,
+   "x": 60
+  },
+  "control": {
+   "n": 50,
+   "x": 19
+  }
+ },
+ "historical": [
+  {
+   "study_id": "EXT1",
+   "arm": "control",
+   "n": 150,
+   "x": 87,
+   "endpoint_definition_matches": true,
+   "source": "synthetic external control (participant-level)"
+  }
+ ],
+ "participant_level": {
+  "path": "demo3_external_better.participants.csv",
+  "format": "csv",
+  "columns": {
+   "id": "id",
+   "source": "source",
+   "arm": "arm",
+   "outcome": "outcome",
+   "covariates": [
+    "x1",
+    "x2",
+    "x3",
+    "x4"
+   ],
+   "study": "study"
+  }
+ },
+ "provenance": {
+  "source": "synthetic",
+  "created_at": "2026-11-30",
+  "truth": {
+   "p_control": 0.3913093014691654,
+   "p_treatment": 0.5872823272818338,
+   "risk_difference": 0.1959730258126684,
+   "historical_p": [
+    0.5699062626211184
+   ],
+   "estimand": "marginal response rates over the current-trial covariate distribution",
+   "method": "Gauss-Hermite quadrature (60 x 60 nodes) over x1, x2; exact sum over x3, x4",
+   "scenario": "external_better"
+  },
+  "generator": {
+   "module": "dynborrow.sim.participants",
+   "seed": 1312,
+   "scenario": {
+    "n_treatment": 100,
+    "n_control": 50,
+    "n_external": 150,
+    "b0": -0.85,
+    "beta": [
+     0.6,
+     -0.4,
+     0.5,
+     0.3
+    ],
+    "gamma": 0.9,
+    "ext_shift": 0.3,
+    "ext_scale": 1.0,
+    "outcome_drift": 0.7,
+    "current": {
+     "mean": [
+      0.0,
+      0.0
+     ],
+     "sd": [
+      1.0,
+      1.0
+     ],
+     "prev": [
+      0.4,
+      0.5
+     ]
+    },
+    "outcome": "binary",
+    "sigma_e": 1.0
+   }
+  }
+ }
+}
