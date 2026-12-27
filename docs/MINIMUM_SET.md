@@ -265,7 +265,7 @@ No borrowing 不看 covariates 时只用 current，historical 是什么数据都
 
 ### 4.1 No borrowing 和 Full pooling（reference methods）
 
-这两个名字本身不说明 model，所以写明：它们和 fixed power prior 是同一个 hdbayes model，No borrowing 不放 external，Full pooling 把 external control 的 likelihood 全部放进去（ $`a_0=1`$ ）。数据有 covariates 时，用户决定看不看 covariates：要看就用带 covariates 的 regression 调整，不看就是去掉 covariates 的同一个 regression。所以 No borrowing 也可以调整 covariates：只用 current trial 两个 arm 的病人，不放 external，做带 covariates 的 regression。平台现在要求 external 也有同样的 covariates 才会调整，所以只有情况 ①；情况 ②、③ 会自动改成不看 covariates，并给出警告。
+这两个名字本身不说明 model，所以写明：它们和 fixed power prior 是同一个 hdbayes model，No borrowing 不放 external，Full pooling 把 external control 的 likelihood 全部放进去（ $`a_0=1`$ ）。数据有 covariates 时，用户决定看不看 covariates：要看就用带 covariates 的 regression 调整，不看就是去掉 covariates 的同一个 regression。所以 No borrowing 也可以调整 covariates：只用 current trial 两个 arm 的病人，不放 external，做带 covariates 的 regression。平台现在一般要求 external 也有同样的 covariates 才会调整，所以只算情况 ①；survival 的情况 ③ 是例外，见第 6 节。
 
 | | Binary | Continuous | Survival |
 |---|---|---|---|
