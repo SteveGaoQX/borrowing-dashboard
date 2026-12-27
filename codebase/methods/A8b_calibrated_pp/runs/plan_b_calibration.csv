@@ -1,0 +1,11 @@
+mapping,m,p0,pc,pd,ok,a,b,reason
+log_RR,600,0.5,0.5,0.624910286867992,TRUE,9.81654055353414,6.23128633256349,"candidate interpretation, not author-confirmed"
+log_RR,600,0.2,0.2,0.249964114747197,TRUE,21.52735066278,10.4694574668624,"candidate interpretation, not author-confirmed"
+log_RR,600,0.8,0.8,0.999856458988787,TRUE,6.95399291766566,4.62869485651078,"candidate interpretation, not author-confirmed"
+log_RR,600,0.1,0.1,0.124982057373598,TRUE,51.2736332146086,20.5531632179584,"candidate interpretation, not author-confirmed"
+log_RR,600,0.9,0.9,1.12483851636239,FALSE,NA,NA,p_conflict is outside its permitted range
+log_RR,1000,0.5,0.5,0.624910286867992,TRUE,9.02076537161009,6.23128633256349,"candidate interpretation, not author-confirmed"
+log_RR,1000,0.2,0.2,0.249964114747197,TRUE,20.1903338775296,10.4694574668624,"candidate interpretation, not author-confirmed"
+log_RR,1000,0.8,0.8,0.999856458988787,TRUE,6.36287893334077,4.62869485651078,"candidate interpretation, not author-confirmed"
+log_RR,1000,0.1,0.1,0.124982057373598,TRUE,48.6488626093141,20.5531632179584,"candidate interpretation, not author-confirmed"
+log_RR,1000,0.9,0.9,1.12483851636239,FALSE,NA,NA,p_conflict is outside its permitted range

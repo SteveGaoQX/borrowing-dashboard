@@ -1,0 +1,32 @@
+{
+  "R": "4.6.1",
+  "platform": "aarch64-apple-darwin23",
+  "package_version": "0.6.2",
+  "source_check": "four source test scripts passed",
+  "normal_completed_evidence": "all 50 retained cumulative scenarios fully replayed; 10000 trials per scenario; all common summary fields identical",
+  "printed_audit": "10 settings; 100000 first-look reference datasets invalid; primary audit was rerun twice identically",
+  "same_calibration_audit": "10 settings; printed formula with recalibrated constants, each contains invalid df",
+  "binary_literal_audit": "10 simulated calibrations; 10000 samples per anchor; all blocked; replay matched",
+  "plan_b_evidence": "all 40 retained cumulative scenarios fully replayed; 10000 trials per scenario; all common summary fields identical; ten other cells remain blocked",
+  "raw_trials_submitted": false,
+  "R_CMD_check": "Status: OK (--no-manual --no-build-vignettes; source tarball)",
+  "paper_audit": {
+    "pdf_sha256": "e1311acc20f518394f38b15ceea8a600afdff864531381be8dcd1a6b10d77e60",
+    "journal_CPP_probability_and_sample_size_values_checked": 200,
+    "paper_reference_disagreements": 0,
+    "full_trial_replay_total": 900000,
+    "common_summary_fields_compared": 2120,
+    "maximum_common_summary_difference": 0,
+    "calibration_history_values_replayed": 4000,
+    "normal_calibrations_replayed": 10,
+    "plan_b_calibration_outcomes_checked": 10,
+    "printed_and_literal_audit_rows_replayed": 90,
+    "Wilson_intervals_checked": 90,
+    "independent_normal_likelihood_integration_max_ratio_error": 4.596323e-14,
+    "independent_scalar_sequential_trials": 360,
+    "independent_decision_disagreements": 0,
+    "independent_stopping_disagreements": 0,
+    "maximum_tested_96node_BBI_error": 1.34194e-05,
+    "metadata_correction": "binary paper_targets sd0 changed from placeholder 0.5 to blank; numerical results unchanged"
+  }
+}
