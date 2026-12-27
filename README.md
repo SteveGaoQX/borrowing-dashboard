@@ -54,6 +54,9 @@ explain the differences between methods. It never produces numbers, and nothing 
 Status as recorded in the method register ([`src/dynborrow/register/methods.yaml`](src/dynborrow/register/methods.yaml)).
 Only methods marked `ready` run in Studio.
 
+What each method fits, which data it needs, how the methods are classified, and a link to the code of each one (in
+Chinese): [`docs/MINIMUM_SET.md`](docs/MINIMUM_SET.md).
+
 | Method | Binary | Continuous | Time to event | Engine |
 |---|:-:|:-:|:-:|---|
 | No borrowing / full pooling (benchmarks) | ✓ | ✓ | ✓ | hdbayes; closed form |
