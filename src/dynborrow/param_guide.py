@@ -170,6 +170,16 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
             effective["informative_prior"] = "map" if several else ("pooled_beta" if endpoint == "binary" else "pooled_normal")
             derived_values["informative_prior"] = ("map (two or more historical studies)" if several else
                                                    "the historical study itself (one study)")
+        unused = set()
+        if method_id in ("SAM", "RMAP") and endpoint in ("binary", "continuous"):
+            # the MAP fit's engine defaults (engines/R/14_engine_rmap.R map_with_defaults, 22_engines_continuous.R); one
+            # historical study is used directly, with no MAP fit and so no heterogeneity prior
+            if len(dataset.get("historical") or []) >= 2:
+                derived_values.setdefault("tau_prior", "HalfNormal(1) on the logit scale" if endpoint == "binary"
+                                          else "HalfNormal(σ_h / 2), σ_h the external reference SD")
+                derived_values.setdefault("n_components", "4")
+            else:
+                unused = {"tau_prior", "n_components"}
         rows = []
         for key, prop in props.items():
             if key not in guide:
@@ -188,6 +198,9 @@ def parameter_guide(plan: dict, dataset: dict, register: MethodRegister | None =
             else:
                 derived = UNSET_DEFAULTS.get((method_id, endpoint)) if key == "delta" else derived_values.get(key)
                 value, source = (derived or "not set"), "engine default"
+            if key in unused:             # whatever the plan or the register says, the engine does not use it here
+                note = "not used: one historical study"
+                value = note if value == "not set" else (f"{value}; {note}" if source == "needs your value" else f"{value}, {note}")
             rows.append({"param": key, "value": value, "source": source, "allowed": allowed_text(prop),
                          "default": "required, no default" if key in required else (show_value(prop["default"]) if "default" in prop else "engine default"),
                          "effect": guide[key], "grid": list(grids.get(((config or {}).get("config_id"), key), [])),
